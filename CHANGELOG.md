@@ -1,5 +1,14 @@
 # llamdrop Changelog
 
+## v0.10.1 — Installer & Shell Fixes
+
+### Bug Fixes
+- **Linux/Arch Vulkan Binary Asset Resolution (Issue #6)**: Fixed an issue where the prebuilt binary URL for Vulkan acceleration on x86_64 was improperly named (`ubuntu-x64-vulkan` instead of upstream `ubuntu-vulkan-x64`), causing HTTP 404 and installer termination with "Could not find binary in archive".
+- **Installer Download Fallback**: Added automatic fallback to universal CPU binaries if a GPU-specific prebuilt fails to download or unpack.
+- **Curl 404 Error Handling**: Switched curl invocations to `-fL` so HTTP errors exit non-zero rather than saving HTML 404 bodies into the tarball.
+- **Fish & Non-Bash PATH Setup (Issue #6)**: Installer now automatically configures fish user paths (`fish_add_path -U ~/.local/bin`) and appends to `config.fish`, `.bashrc`, and `.zshrc`. Informs users if `~/.local/bin` is not in active PATH when `fish` or non-standard shells are used.
+- **Arch / CachyOS Distro Detection & Advice**: Improved distro detection using `/etc/os-release` (for CachyOS, EndeavourOS, Manjaro) and distro-aware package manager guidance (`pacman` / `dnf` instead of hardcoded `apt`).
+
 ## v0.10.0 — LTS Core Pivot
 
 ### Engine & Diagnostics

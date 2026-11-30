@@ -45,11 +45,11 @@ detect_platform() {
   if [ -d "/data/data/com.termux" ]; then
     PLATFORM="termux"
   elif [ "$OS" = "Linux" ]; then
-    if [ -f "/etc/arch-release" ]; then
+    if [ -f "/etc/arch-release" ] || grep -qiE "ID=.*arch|ID_LIKE=.*arch|ID=cachyos" /etc/os-release 2>/dev/null; then
       PLATFORM="arch"
-    elif [ -f "/etc/fedora-release" ]; then
+    elif [ -f "/etc/fedora-release" ] || grep -qiE "ID=.*fedora|ID_LIKE=.*fedora" /etc/os-release 2>/dev/null; then
       PLATFORM="fedora"
-    elif [ -f "/etc/debian_version" ]; then
+    elif [ -f "/etc/debian_version" ] || grep -qiE "ID=.*(debian|ubuntu)|ID_LIKE=.*(debian|ubuntu)" /etc/os-release 2>/dev/null; then
       PLATFORM="debian"
     else
       PLATFORM="linux"
@@ -61,6 +61,18 @@ detect_platform() {
 
   info "Platform : ${BOLD}$PLATFORM${NC}"
   info "Arch     : ${BOLD}$ARCH${NC}"
+}
+
+suggest_package_manager() {
+  if [ "$PLATFORM" = "termux" ]; then
+    echo "pkg install llama-cpp"
+  elif [ "$PLATFORM" = "arch" ]; then
+    echo "sudo pacman -S llama-cpp (or via AUR: paru/yay -S llama-cpp)"
+  elif [ "$PLATFORM" = "fedora" ]; then
+    echo "sudo dnf install llama-cpp"
+  else
+    echo "sudo apt install llama-cpp"
+  fi
 }
 
 detect_hardware() {
@@ -218,8 +230,6 @@ get_llama_binary() {
 
   mkdir -p "$BIN_DIR"
 
-  # Windows and macOS branches have been removed in v1.0.0 (LTS Focus)
-
   # Method 1: Termux package manager (fastest, most reliable on Android)
   if [ "$PLATFORM" = "termux" ]; then
     info "Installing via Termux package manager..."
@@ -247,45 +257,44 @@ get_llama_binary() {
   fi
 
   # Method 3: Direct download from GitHub releases
-  # Binary selection is GPU_VENDOR-aware (set by detect_hardware).
   LLAMA_RELEASE="b8862"
+  LLAMA_TAR="$HOME/.llamdrop/llama-bin.tar.gz"
+  LLAMA_BIN_URL=""
+  LLAMA_FALLBACK_URL=""
 
   if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
     if [ "$PLATFORM" = "termux" ]; then
-      # Android ARM64 — CPU only (GPU_LAYERS already 0 from detect_hardware)
       LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-android-arm64.tar.gz"
-      LLAMA_TAR="$HOME/.llamdrop/llama-bin.tar.gz"
     else
       # Linux ARM64 (Raspberry Pi 4/5, Orange Pi, etc.)
       LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-arm64.tar.gz"
-      LLAMA_TAR="$HOME/.llamdrop/llama-bin.tar.gz"
     fi
   elif [ "$ARCH" = "x86_64" ] || [ "$ARCH" = "amd64" ]; then
-    # Select binary based on detected GPU — smarter than one-size-fits-all
+    LLAMA_FALLBACK_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64.tar.gz"
+
     if [ "$GPU_VENDOR" = "nvidia" ]; then
-      info "Selecting CUDA build for NVIDIA GPU..."
-      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64-cuda-12.4.tar.gz"
-      # Fallback: CUDA build may not exist for this release — handled below
+      # llama.cpp does not publish ubuntu-cuda prebuilts; Vulkan accelerates modern NVIDIA on Linux
+      info "Selecting Vulkan GPU build for NVIDIA GPU..."
+      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-vulkan-x64.tar.gz"
     elif [ "$GPU_VENDOR" = "amd_rocm" ]; then
       info "Selecting ROCm build for AMD GPU..."
-      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64-hip.tar.gz"
+      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-rocm-7.2-x64.tar.gz"
     elif [ "$GPU_VENDOR" = "amd_vulkan" ] || [ "$GPU_VENDOR" = "intel_arc" ] || [ "$GPU_VENDOR" = "intel_igpu" ]; then
       info "Selecting Vulkan build for GPU acceleration..."
-      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64-vulkan.tar.gz"
+      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-vulkan-x64.tar.gz"
     else
-      # CPU-only — pick best build for detected CPU flags
+      # CPU-only build
       if [ "$CPU_HAS_AVX512" = "true" ]; then
-        info "Selecting AVX-512 build (best for your CPU)..."
+        info "Selecting AVX-512 build..."
       elif [ "$CPU_HAS_AVX2" = "true" ]; then
-        info "Selecting AVX2 build (optimised for your CPU)..."
+        info "Selecting AVX2 build..."
       else
         info "Selecting generic CPU build..."
       fi
-      LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64.tar.gz"
+      LLAMA_BIN_URL="$LLAMA_FALLBACK_URL"
+      LLAMA_FALLBACK_URL=""
     fi
-    LLAMA_TAR="$HOME/.llamdrop/llama-bin.tar.gz"
   elif [ "$ARCH" = "armv7l" ] || [ "$ARCH" = "armv7" ]; then
-    # 32-bit ARM — try Termux pkg or build from source fallback
     warn "32-bit ARM detected. Trying pkg install as fallback..."
     if [ "$PLATFORM" = "termux" ]; then
       pkg install -y llama-cpp llama-cpp-backend-vulkan 2>/dev/null
@@ -297,94 +306,88 @@ get_llama_binary() {
         return 0
       fi
     fi
-    error "No prebuilt binary for 32-bit ARM. Try: pkg install llama-cpp"
+    error "No prebuilt binary for 32-bit ARM. Try: $(suggest_package_manager)"
     exit 1
   else
     warn "Unknown arch: $ARCH — attempting x86_64 binary as fallback"
     LLAMA_BIN_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_RELEASE}/llama-${LLAMA_RELEASE}-bin-ubuntu-x64.tar.gz"
-    LLAMA_TAR="$HOME/.llamdrop/llama-bin.tar.gz"
   fi
 
-  info "Downloading prebuilt binary for $ARCH (~60MB)..."
-  curl -L --retry 3 --retry-delay 2 "$LLAMA_BIN_URL" -o "$LLAMA_TAR" 2>/dev/null
-
-  if [ $? -ne 0 ] || [ ! -s "$LLAMA_TAR" ]; then
-    error "Download failed. Check your internet connection."
-    if [ "$PLATFORM" = "termux" ]; then
-      error "You can also try manually: pkg install llama-cpp"
-    else
-      error "You can also try manually: sudo apt install llama-cpp"
+  # Helper to download and unpack a candidate archive
+  unpack_binary_tarball() {
+    local target_url="$1"
+    info "Downloading prebuilt binary for $ARCH (~60MB)..."
+    rm -f "$LLAMA_TAR"
+    if ! curl -fL --retry 3 --retry-delay 2 "$target_url" -o "$LLAMA_TAR" 2>/dev/null || [ ! -s "$LLAMA_TAR" ]; then
+      rm -f "$LLAMA_TAR"
+      return 1
     fi
-    exit 1
-  fi
 
-  # Bug #18 fix: verify SHA256 of downloaded tarball before extracting.
-  # Fetch the checksum sidecar file GitHub Releases publishes alongside each asset.
-  # If verification fails, abort rather than extract a potentially corrupted binary.
-  #
-  # Bug fix: GitHub returns an HTML "Not Found" page (not a real hash) when the
-  # .sha256 sidecar doesn't exist for a given release. We now validate that the
-  # fetched content is a 64-character hex string before treating it as a hash —
-  # this prevents an HTML error page from being mistaken for the expected checksum.
-  LLAMA_SHA_URL="${LLAMA_BIN_URL}.sha256"
-  LLAMA_SHA_FILE="${LLAMA_TAR}.sha256"
-  info "Verifying checksum..."
-  curl -sL --retry 2 "$LLAMA_SHA_URL" -o "$LLAMA_SHA_FILE" 2>/dev/null
-  if [ -s "$LLAMA_SHA_FILE" ]; then
-    # sha256sum format: "<hash>  <filename>" — extract first field (the hash)
-    EXPECTED_HASH=$(awk '{print $1}' "$LLAMA_SHA_FILE")
-    # Validate it actually looks like a SHA256 hex digest (exactly 64 hex chars).
-    # If the sidecar doesn't exist, GitHub serves an HTML "Not Found" page whose
-    # first token ("Not") would otherwise be used as the expected hash, causing a
-    # false mismatch on every valid download.
-    if echo "$EXPECTED_HASH" | grep -qE '^[0-9a-fA-F]{64}$'; then
-      ACTUAL_HASH=$(sha256sum "$LLAMA_TAR" 2>/dev/null | awk '{print $1}')
-      if [ -n "$ACTUAL_HASH" ]; then
-        if [ "$EXPECTED_HASH" != "$ACTUAL_HASH" ]; then
-          error "SHA256 mismatch — download may be corrupted or tampered with."
-          error "Expected: $EXPECTED_HASH"
-          error "Got     : $ACTUAL_HASH"
-          rm -f "$LLAMA_TAR" "$LLAMA_SHA_FILE"
-          exit 1
+    # Checksum verification if available
+    local sha_url="${target_url}.sha256"
+    local sha_file="${LLAMA_TAR}.sha256"
+    info "Verifying checksum..."
+    curl -sfL --retry 2 "$sha_url" -o "$sha_file" 2>/dev/null || true
+    if [ -s "$sha_file" ]; then
+      local expected_hash
+      expected_hash=$(awk '{print $1}' "$sha_file" 2>/dev/null)
+      if echo "$expected_hash" | grep -qE '^[0-9a-fA-F]{64}$'; then
+        local actual_hash
+        actual_hash=$(sha256sum "$LLAMA_TAR" 2>/dev/null | awk '{print $1}')
+        if [ -n "$actual_hash" ] && [ "$expected_hash" != "$actual_hash" ]; then
+          warn "SHA256 mismatch for archive. Corrupted download."
+          rm -f "$LLAMA_TAR" "$sha_file"
+          return 1
         fi
         info "Checksum OK."
-      else
-        warn "Could not compute local hash — skipping verification."
       fi
+      rm -f "$sha_file"
     else
-      # Sidecar content is not a valid hash (e.g. HTML error page) — skip quietly
       warn "Checksum file not available for this release — skipping verification."
     fi
-    rm -f "$LLAMA_SHA_FILE"
-  else
-    warn "Checksum file not available for this release — skipping verification."
-  fi
 
-  info "Extracting binary..."
-  mkdir -p "$HOME/.llamdrop/llama_bin_extract"
-  tar -xzf "$LLAMA_TAR" -C "$HOME/.llamdrop/llama_bin_extract" 2>/dev/null
-
-  LLAMA_BIN=$(find "$HOME/.llamdrop/llama_bin_extract" -type f -name "llama-cli" 2>/dev/null | head -1)
-  [ -z "$LLAMA_BIN" ] && LLAMA_BIN=$(find "$HOME/.llamdrop/llama_bin_extract" -type f -name "main" 2>/dev/null | head -1)
-
-  if [ -n "$LLAMA_BIN" ] && [ -f "$LLAMA_BIN" ]; then
-    cp "$LLAMA_BIN" "$BIN_DIR/llama-cli"
-    chmod +x "$BIN_DIR/llama-cli"
-    # Copy all shared .so libraries
-    find "$HOME/.llamdrop/llama_bin_extract" -name "*.so" | while read sofile; do
-      cp "$sofile" "$BIN_DIR/"
-    done
-    rm -rf "$HOME/.llamdrop/llama_bin_extract" "$LLAMA_TAR"
-    success "llama-cli ready!"
-  else
-    error "Could not find binary in archive."
-    if [ "$PLATFORM" = "termux" ]; then
-      error "Try: pkg install llama-cpp"
-    else
-      error "Try: sudo apt install llama-cpp"
+    info "Extracting binary..."
+    local extract_dir="$HOME/.llamdrop/llama_bin_extract"
+    rm -rf "$extract_dir"
+    mkdir -p "$extract_dir"
+    if ! tar -xzf "$LLAMA_TAR" -C "$extract_dir" 2>/dev/null; then
+      rm -rf "$extract_dir" "$LLAMA_TAR"
+      return 1
     fi
-    exit 1
+
+    local found_bin
+    found_bin=$(find "$extract_dir" -type f \( -name "llama-cli" -o -name "main" \) 2>/dev/null | head -1)
+    if [ -n "$found_bin" ] && [ -f "$found_bin" ]; then
+      cp "$found_bin" "$BIN_DIR/llama-cli"
+      chmod +x "$BIN_DIR/llama-cli"
+      # Copy shared libraries (.so, .so.0, .so.0.0.x) and preserve symlinks
+      find "$extract_dir" -type f -name "*.so*" -exec cp {} "$BIN_DIR/" \; 2>/dev/null || true
+      find "$extract_dir" -type l -name "*.so*" -exec cp -P {} "$BIN_DIR/" \; 2>/dev/null || true
+      rm -rf "$extract_dir" "$LLAMA_TAR"
+      return 0
+    fi
+
+    rm -rf "$extract_dir" "$LLAMA_TAR"
+    return 1
+  }
+
+  if unpack_binary_tarball "$LLAMA_BIN_URL"; then
+    success "llama-cli ready!"
+    return 0
   fi
+
+  # Attempt fallback if available
+  if [ -n "$LLAMA_FALLBACK_URL" ]; then
+    warn "Hardware-specific binary failed to download or unpack. Falling back to universal CPU build..."
+    if unpack_binary_tarball "$LLAMA_FALLBACK_URL"; then
+      success "llama-cli ready (CPU build)!"
+      return 0
+    fi
+  fi
+
+  error "Could not install llama-cli binary."
+  error "Try manually: $(suggest_package_manager)"
+  exit 1
 }
 
 install_llamdrop() {
@@ -394,30 +397,38 @@ install_llamdrop() {
   mkdir -p "$LLAMDROP_DIR/models"
   mkdir -p "$LLAMDROP_DIR/sessions"
 
-  info "Downloading llamdrop scripts..."
+  info "Installing llamdrop scripts..."
 
-  for file in llamdrop.py models.json; do
-    curl -sL "$LLAMDROP_RAW/$file" -o "$LLAMDROP_DIR/$file" 2>/dev/null || \
-    wget -q "$LLAMDROP_RAW/$file" -O "$LLAMDROP_DIR/$file" 2>/dev/null || true
-  done
+  SCRIPT_SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
 
-  for module in device.py browser.py downloader.py launcher.py chat.py \
-                hf_search.py ram_monitor.py updater.py i18n.py \
-                benchmarks.py doctor.py filecontext.py \
-                config.py battery.py prober.py specs.py; do
-    curl -sL "$LLAMDROP_RAW/modules/$module" \
-      -o "$LLAMDROP_DIR/modules/$module" 2>/dev/null || \
-    wget -q "$LLAMDROP_RAW/modules/$module" \
-      -O "$LLAMDROP_DIR/modules/$module" 2>/dev/null || true
-  done
+  if [ -f "$SCRIPT_SOURCE_DIR/llamdrop.py" ] && [ "$SCRIPT_SOURCE_DIR" != "$LLAMDROP_DIR" ]; then
+    cp "$SCRIPT_SOURCE_DIR/llamdrop.py" "$LLAMDROP_DIR/"
+    cp "$SCRIPT_SOURCE_DIR/models.json" "$LLAMDROP_DIR/"
+    cp -r "$SCRIPT_SOURCE_DIR/modules/"* "$LLAMDROP_DIR/modules/" 2>/dev/null || true
+  else
+    for file in llamdrop.py models.json; do
+      curl -sL "$LLAMDROP_RAW/$file" -o "$LLAMDROP_DIR/$file" 2>/dev/null || \
+      wget -q "$LLAMDROP_RAW/$file" -O "$LLAMDROP_DIR/$file" 2>/dev/null || true
+    done
 
-  mkdir -p "$LLAMDROP_DIR/modules/backends"
-  for backend in __init__.py ollama.py; do
-    curl -sL "$LLAMDROP_RAW/modules/backends/$backend" \
-      -o "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || \
-    wget -q "$LLAMDROP_RAW/modules/backends/$backend" \
-      -O "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || true
-  done
+    for module in device.py browser.py downloader.py launcher.py chat.py \
+                  hf_search.py ram_monitor.py updater.py i18n.py \
+                  benchmarks.py doctor.py filecontext.py \
+                  config.py battery.py prober.py specs.py; do
+      curl -sL "$LLAMDROP_RAW/modules/$module" \
+        -o "$LLAMDROP_DIR/modules/$module" 2>/dev/null || \
+      wget -q "$LLAMDROP_RAW/modules/$module" \
+        -O "$LLAMDROP_DIR/modules/$module" 2>/dev/null || true
+    done
+
+    mkdir -p "$LLAMDROP_DIR/modules/backends"
+    for backend in __init__.py ollama.py; do
+      curl -sL "$LLAMDROP_RAW/modules/backends/$backend" \
+        -o "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || \
+      wget -q "$LLAMDROP_RAW/modules/backends/$backend" \
+        -O "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || true
+    done
+  fi
 
   # Capture the llama.cpp release tag actually used
   LLAMA_COMMIT="${LLAMA_RELEASE:-unknown}"
@@ -436,14 +447,50 @@ EOF
 
   if [ "$PLATFORM" = "termux" ]; then
     LAUNCHER="$PREFIX/bin/llamdrop"
+    mkdir -p "$PREFIX/bin"
+    printf '#!%s/bin/bash\npython3 %s/llamdrop.py "$@"\n' "${PREFIX:-/data/data/com.termux/files/usr}" "$LLAMDROP_DIR" > "$LAUNCHER"
+    if command -v termux-fix-shebang >/dev/null 2>&1; then
+      termux-fix-shebang "$LAUNCHER" 2>/dev/null || true
+    fi
   else
     LAUNCHER="$HOME/.local/bin/llamdrop"
     mkdir -p "$HOME/.local/bin"
+    printf '#!/usr/bin/env bash\npython3 %s/llamdrop.py "$@"\n' "$LLAMDROP_DIR" > "$LAUNCHER"
   fi
-
-  printf '#!/usr/bin/env bash\npython3 %s/llamdrop.py "$@"\n' "$LLAMDROP_DIR" > "$LAUNCHER"
   chmod +x "$LAUNCHER"
   success "llamdrop installed"
+
+  # Configure PATH for non-Termux systems
+  if [ "$PLATFORM" != "termux" ]; then
+    if [ -w "/usr/local/bin" ]; then
+      ln -sf "$LAUNCHER" "/usr/local/bin/llamdrop" 2>/dev/null || true
+    fi
+
+    # Configure fish user paths if fish is installed
+    if command -v fish >/dev/null 2>&1; then
+      fish -c "fish_add_path -U $HOME/.local/bin" 2>/dev/null || true
+      if [ -d "$HOME/.config/fish" ]; then
+        mkdir -p "$HOME/.config/fish"
+        if [ -f "$HOME/.config/fish/config.fish" ]; then
+          if ! grep -q '\.local/bin' "$HOME/.config/fish/config.fish"; then
+            echo 'fish_add_path -a $HOME/.local/bin' >> "$HOME/.config/fish/config.fish"
+          fi
+        else
+          echo 'fish_add_path -a $HOME/.local/bin' > "$HOME/.config/fish/config.fish"
+        fi
+      fi
+    fi
+
+    # Configure bash
+    if [ -f "$HOME/.bashrc" ] && ! grep -q '\.local/bin' "$HOME/.bashrc"; then
+      echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+    fi
+
+    # Configure zsh
+    if [ -f "$HOME/.zshrc" ] && ! grep -q '\.local/bin' "$HOME/.zshrc"; then
+      echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zshrc"
+    fi
+  fi
 }
 
 finish() {
@@ -454,8 +501,6 @@ finish() {
   echo ""
 
   # ── Device Profile + model recommendations (specs.py) ───────────────────
-  # Print the full Device Profile card so the user sees exactly what was
-  # detected and why each decision was made (Key Principle #5: Transparency).
   step "Your device profile"
   if command -v python3 > /dev/null 2>&1; then
     SPECS_PY="$LLAMDROP_DIR/modules/specs.py"
@@ -481,6 +526,23 @@ finish() {
   echo ""
   echo -e "    ${GREEN}${BOLD}llamdrop${NC}"
   echo ""
+
+  # Notice for shells where ~/.local/bin might not yet be in active PATH
+  if [ "$PLATFORM" != "termux" ]; then
+    case ":$PATH:" in
+      *":$HOME/.local/bin:"*|*":/usr/local/bin:"*) ;;
+      *)
+        echo -e "  ${YELLOW}${BOLD}Note on PATH:${NC} If typing 'llamdrop' returns unknown command,"
+        if [ -n "$FISH_VERSION" ] || echo "$SHELL" | grep -q "fish" || command -v fish >/dev/null 2>&1; then
+          echo -e "  run: ${CYAN}fish_add_path ~/.local/bin${NC} (or restart your terminal)"
+        else
+          echo -e "  run: ${CYAN}export PATH=\"\$HOME/.local/bin:\$PATH\"${NC} (or restart your terminal)"
+        fi
+        echo ""
+        ;;
+    esac
+  fi
+
   echo "  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   echo ""
 }
