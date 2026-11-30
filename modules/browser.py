@@ -15,14 +15,25 @@ except ImportError:
     def get_all_benchmarks(): return {}
 
 try:
-    from specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier, Tier
+    from modules.specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier, Tier
 except ImportError:
-    def dp_ram_avail_gb(p): return p.get("ram", {}).get("available_gb", 0) if hasattr(p, "get") else 0
-    def dp_ram_total_gb(p): return p.get("ram", {}).get("total_gb", 0) if hasattr(p, "get") else 0
-    def dp_cpu_name(p):     return p.get("cpu", {}).get("chip", "Unknown") if hasattr(p, "get") else "Unknown"
-    def dp_tier(p):         return p.get("device_class", "low") if hasattr(p, "get") else "low"
-    class Tier:
-        LOW = "low"; MID = "mid"; HIGH = "high"
+    try:
+        from specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier, Tier
+    except ImportError:
+        def dp_ram_avail_gb(p):
+            if hasattr(p, "ram_effective_gb"): return p.ram_effective_gb
+            return p.get("ram", {}).get("available_gb", 0) if hasattr(p, "get") else 0
+        def dp_ram_total_gb(p):
+            if hasattr(p, "ram_total_gb"): return p.ram_total_gb
+            return p.get("ram", {}).get("total_gb", 0) if hasattr(p, "get") else 0
+        def dp_cpu_name(p):
+            if hasattr(p, "cpu_model"): return p.cpu_model
+            return p.get("cpu", {}).get("chip", "Unknown") if hasattr(p, "get") else "Unknown"
+        def dp_tier(p):
+            if hasattr(p, "tier"): return p.tier
+            return p.get("device_class", "low") if hasattr(p, "get") else "low"
+        class Tier:
+            LOW = "low"; MID = "mid"; HIGH = "high"
 
 
 # ── Tier hierarchy (matches specs.py Tier class) ──────────────────────────────
@@ -313,7 +324,10 @@ def draw_detail_panel(stdscr, model, detail_top, width):
 
 def run_browser(stdscr, all_models, device_profile):
     """Main curses loop for the model browser. Returns selected model or None."""
-    curses.curs_set(0)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
     stdscr.keypad(True)
 
     # Initialize colors

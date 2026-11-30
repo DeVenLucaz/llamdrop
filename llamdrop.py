@@ -11,7 +11,7 @@ import curses
 import json
 import time
 
-VERSION = "0.10.1"
+VERSION = "0.10.2"
 
 # Ensure modules directory is on path
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -138,7 +138,10 @@ def get_menu_items(device_profile=None):
 
 
 def run_main_menu(stdscr, device_profile, notice=None, vulkan_info=None):
-    curses.curs_set(0)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
     stdscr.keypad(True)
     curses.start_color()
     curses.use_default_colors()
@@ -726,6 +729,10 @@ def main():
                 run_doctor()
             input("  Press Enter to exit...")
             sys.exit(0)
+        elif cmd in ("specs", "info", "hardware"):
+            from specs import build_device_profile, format_device_profile
+            print(format_device_profile(build_device_profile()))
+            sys.exit(0)
         elif cmd in ("--help", "-h", "help"):
             print(f"llamdrop v{VERSION}")
             print("Usage: llamdrop [command] [options]")
@@ -734,6 +741,7 @@ def main():
             print("  update            — update llamdrop to the latest version")
             print("  doctor            — check your install for issues")
             print("  doctor --cleanup  — scan and remove partial model downloads")
+            print("  specs             — show detected device hardware profile and tier")
             print("  version           — show current version")
             print("")
             print("Run without arguments to open the interactive menu.")

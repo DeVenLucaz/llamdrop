@@ -1,5 +1,15 @@
 # llamdrop Changelog
 
+## v0.10.2 — Model Browser Compatibility & CLI Enhancements
+
+### Bug Fixes
+- **Model Browser Specs Resolution**: Fixed package import in `modules/browser.py` (`from modules.specs import ...`) so that when the browser is imported as a package, it does not drop into fallback stubs.
+- **DeviceProfile Attribute Compatibility**: Fixed fallback RAM and spec extraction helpers in `modules/browser.py` to properly inspect `DeviceProfile` object attributes (`ram_effective_gb`, `ram_total_gb`, `cpu_model`, `tier`) instead of assuming dictionary access. This resolves an issue where devices were reported as having 0 available RAM, wrongly marking all catalog models as incompatible.
+- **Curses Cursor Error Handling**: Safely wrapped `curses.curs_set(0)` in try/except blocks across both `llamdrop.py` and `modules/browser.py` to prevent crashes (`_curses.error: curs_set() returned ERR`) on terminals or subshells with unsupported cursor visibility modification.
+
+### Features
+- **CLI `specs` Command**: Added `llamdrop specs` (with aliases `info` and `hardware`) to print the full detected hardware profile, classification tier, and runtime flags directly to standard output without launching the interactive TUI.
+
 ## v0.10.1 — Installer & Shell Fixes
 
 ### Bug Fixes
