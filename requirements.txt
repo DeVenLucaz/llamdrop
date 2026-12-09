@@ -1,0 +1,3 @@
+# llamdrop core runtime requires Python >=3.10 standard library only.
+# Optional PDF extraction support:
+#   pdfminer.six>=20231228
