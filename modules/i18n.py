@@ -360,7 +360,7 @@ def choose_language_menu():
     """
     print("\n  Choose your language / अपनी भाषा चुनें:\n")
     lang_list = list(LANGS.items())
-    for i, (code, name) in enumerate(lang_list):
+    for i, (_code, name) in enumerate(lang_list):
         print(f"  [{i+1}] {name}")
 
     print("")

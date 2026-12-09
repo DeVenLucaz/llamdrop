@@ -70,7 +70,7 @@ def load_config(force: bool = False) -> dict:
     """Load config from ~/.llamdrop/config.json, caching by mtime."""
     global _config_cache, _config_mtime
 
-    current_mtime = None
+    current_mtime: float | None = None
     if os.path.exists(CONFIG_FILE):
         try:
             current_mtime = os.path.getmtime(CONFIG_FILE)

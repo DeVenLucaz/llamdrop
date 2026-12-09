@@ -323,6 +323,15 @@ def _download_selected_model(selected_model: dict, device_profile, unverified: b
     input(f"\n  {t('press_enter_back')}")
 
 
+def _menu_index(menu_items: list, icon: str, fallback: int = -1) -> int:
+    """Return the menu row index matching a given icon, or fallback."""
+    target = icon.strip()
+    for i, (ic, _label, _desc) in enumerate(menu_items):
+        if ic.strip() == target:
+            return i
+    return fallback
+
+
 def main() -> None:
     """Main CLI and interactive TUI entry point."""
     _handle_cli_command(sys.argv)
@@ -353,26 +362,20 @@ def main() -> None:
 
         menu_items = get_menu_items(device_profile)
 
-        def _idx(icon: str, fallback: int = -1) -> int:
-            for i, (ic, _label, _desc) in enumerate(menu_items):
-                if ic.strip() == icon.strip():
-                    return i
-            return fallback
-
-        idx_chat = _idx("🚀")
-        idx_browse = _idx("⬇️")
-        idx_search = _idx("🔎")
-        idx_mymodels = _idx("📂")
-        idx_resume = _idx("💾")
-        idx_ollama = _idx("🤖")
-        idx_device = _idx("🔧")
-        idx_doctor = _idx("🩺")
-        idx_config = _idx("⚙️")
-        idx_update = _idx("🆙")
-        idx_engine = _idx("⚡")
-        idx_lang = _idx("🌐")
-        idx_help = _idx("❓")
-        idx_quit = _idx("✕")
+        idx_chat = _menu_index(menu_items, "🚀")
+        idx_browse = _menu_index(menu_items, "⬇️")
+        idx_search = _menu_index(menu_items, "🔎")
+        idx_mymodels = _menu_index(menu_items, "📂")
+        idx_resume = _menu_index(menu_items, "💾")
+        idx_ollama = _menu_index(menu_items, "🤖")
+        idx_device = _menu_index(menu_items, "🔧")
+        idx_doctor = _menu_index(menu_items, "🩺")
+        idx_config = _menu_index(menu_items, "⚙️")
+        idx_update = _menu_index(menu_items, "🆙")
+        idx_engine = _menu_index(menu_items, "⚡")
+        idx_lang = _menu_index(menu_items, "🌐")
+        idx_help = _menu_index(menu_items, "❓")
+        idx_quit = _menu_index(menu_items, "✕")
 
         if choice == idx_chat:
             model_info = show_downloaded_models(device_profile, VERSION)
