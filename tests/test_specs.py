@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from specs import classify_tier, Tier, select_threads, select_ctx_size
 
 class TestSpecs(unittest.TestCase):
-    
+
     def test_classify_tier(self):
         self.assertEqual(classify_tier(1.5), Tier.MICRO)
         self.assertEqual(classify_tier(3.5), Tier.LOW)
@@ -25,10 +25,10 @@ class TestSpecs(unittest.TestCase):
         # x86 physical cores cap at 16
         self.assertEqual(select_threads("x86_64", 32, 0, "Intel"), 16)
         self.assertEqual(select_threads("x86_64", 8, 0, "Intel"), 8)
-        
+
         # ARM big.LITTLE
         self.assertEqual(select_threads("aarch64", 8, 4, "Snapdragon"), 4)
-        
+
         # Fallback half
         self.assertEqual(select_threads("unknown", 4, 0, "Unknown"), 2)
 
