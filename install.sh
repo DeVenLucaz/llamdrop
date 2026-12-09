@@ -411,10 +411,13 @@ install_llamdrop() {
       wget -q "$LLAMDROP_RAW/$file" -O "$LLAMDROP_DIR/$file" 2>/dev/null || true
     done
 
-    for module in device.py browser.py downloader.py launcher.py chat.py \
-                  hf_search.py ram_monitor.py updater.py i18n.py \
-                  benchmarks.py doctor.py filecontext.py \
-                  config.py battery.py prober.py specs.py; do
+    for module in __init__.py logger.py device.py browser.py downloader.py \
+                  download_transport.py launcher.py chat.py chat_ui.py \
+                  prompts.py inference.py hf_search.py ram_monitor.py \
+                  updater.py i18n.py benchmarks.py doctor.py doctor_checks.py \
+                  filecontext.py config.py battery.py prober.py specs.py \
+                  specs_types.py specs_format.py hw_detect.py tui_menu.py \
+                  views.py; do
       curl -sL "$LLAMDROP_RAW/modules/$module" \
         -o "$LLAMDROP_DIR/modules/$module" 2>/dev/null || \
       wget -q "$LLAMDROP_RAW/modules/$module" \

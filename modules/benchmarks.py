@@ -16,10 +16,16 @@ Format:
 }
 """
 
-import os
 import json
+import os
 import time
 
+try:
+    from logger import get_logger
+except ImportError:
+    from modules.logger import get_logger
+
+_log = get_logger(__name__)
 
 LLAMDROP_DIR    = os.path.expanduser("~/.llamdrop")
 BENCHMARKS_FILE = os.path.join(LLAMDROP_DIR, "benchmarks.json")
@@ -29,7 +35,8 @@ def _load():
     try:
         with open(BENCHMARKS_FILE) as f:
             return json.load(f)
-    except Exception:
+    except (OSError, json.JSONDecodeError) as exc:
+        _log.debug("Could not load benchmarks %s: %s", BENCHMARKS_FILE, exc)
         return {}
 
 
@@ -38,8 +45,8 @@ def _save(data):
         os.makedirs(LLAMDROP_DIR, exist_ok=True)
         with open(BENCHMARKS_FILE, "w") as f:
             json.dump(data, f, indent=2)
-    except Exception:
-        pass
+    except OSError as exc:
+        _log.warning("Could not save benchmarks %s: %s", BENCHMARKS_FILE, exc)
 
 
 def record_benchmark(model_filename, gen_tps, prompt_tps=None):

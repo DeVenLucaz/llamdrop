@@ -145,7 +145,7 @@ def detect_vulkan():
                 "gpu_type":  "System Vulkan",
                 "note":      "Vulkan detected via vulkaninfo",
             }
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         pass
 
     return {
@@ -205,7 +205,6 @@ def build_launch_command(model_path, device_profile, system_prompt=None,
         t          = threads      or device_profile.threads
         c          = context_size or device_profile.ctx_size
         b          = batch_size   or device_profile.batch_size
-        use_mmap   = device_profile.use_mmap
         flash_attn = device_profile.use_flash_attn
         mlock      = device_profile.use_mlock
     else:
@@ -213,7 +212,6 @@ def build_launch_command(model_path, device_profile, system_prompt=None,
         t          = threads      or device_profile.get("optimal_threads", 2)
         c          = context_size or device_profile.get("safe_context",    1024)
         b          = batch_size   or device_profile.get("safe_batch",      128)
-        use_mmap   = True   # legacy: use old mmap logic below
         flash_attn = False
         mlock      = False
 
@@ -305,7 +303,7 @@ def launch_model(model_path, device_profile, system_prompt=None,
     if result[0] is None:
         return None, None, "llama.cpp binary not found. Run the installer first."
 
-    cmd, vulkan_info, gpu_layers = result
+    cmd, vulkan_info, _gpu_layers = result
     return cmd, vulkan_info, "ok"
 
 

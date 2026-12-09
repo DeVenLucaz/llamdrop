@@ -1,9 +1,16 @@
 import os
-import urllib.request
 import subprocess
-import time
+import urllib.error
+import urllib.request
 from benchmarks import parse_tps_from_output
 from config import load_config, save_config
+
+try:
+    from logger import get_logger
+except ImportError:
+    from modules.logger import get_logger
+
+_log = get_logger(__name__)
 
 DUMMY_MODEL_URL = "https://huggingface.co/QuantFactory/tinyllama-15M-alpaca-finetuned-GGUF/resolve/main/tinyllama-15M-alpaca-finetuned.Q4_K_M.gguf"
 DUMMY_MODEL_PATH = os.path.expanduser("~/.llamdrop/models/.dummy_benchmark.gguf")
@@ -18,7 +25,8 @@ def download_dummy_model():
         with urllib.request.urlopen(req) as response, open(DUMMY_MODEL_PATH, 'wb') as out_file:
             out_file.write(response.read())
         return True
-    except Exception as e:
+    except (urllib.error.URLError, OSError) as e:
+        _log.warning("Failed to download dummy benchmark model: %s", e)
         print(f"  Failed to download dummy model: {e}")
         return False
 
@@ -45,7 +53,8 @@ def run_probe(device_profile, ngl=0):
         err_str = e.stderr if isinstance(e.stderr, str) else (e.stderr.decode() if e.stderr else "")
         gen_tps, _ = parse_tps_from_output(err_str)
         return gen_tps
-    except Exception:
+    except (OSError, subprocess.SubprocessError) as exc:
+        _log.debug("Probe execution failed: %s", exc)
         return 0.0
 
 def dynamic_probe_backend(device_profile):

@@ -5,15 +5,24 @@ Uses the public HF API to search GGUF models, estimate RAM from file size,
 and present results in the same browser UI as the verified catalog.
 """
 
-import urllib.request
-import urllib.parse
 import json
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+try:
+    from logger import get_logger
+except ImportError:
+    from modules.logger import get_logger
 
 try:
     from specs import dp_ram_avail_gb
 except ImportError:
-    def dp_ram_avail_gb(p): return p.get("ram", {}).get("available_gb", 0) if hasattr(p, "get") else 0
+    def dp_ram_avail_gb(p):
+        return p.get("ram", {}).get("available_gb", 0) if hasattr(p, "get") else 0
+
+_log = get_logger(__name__)
 
 
 HF_API_BASE = "https://huggingface.co/api"
@@ -27,7 +36,8 @@ def _get(url, timeout=10):
         req  = urllib.request.Request(url, headers={"User-Agent": "llamdrop/0.1"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
-    except Exception:
+    except (urllib.error.URLError, OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        _log.debug("HF API GET failed for %s: %s", url, exc)
         return None
 
 
@@ -111,9 +121,9 @@ def search_hf_models(query, device_profile, limit=20):
     """
     query = query.strip()
     avail_ram = dp_ram_avail_gb(device_profile) - 0.5
-    
+
     raw_results = []
-    
+
     # 1. Exact Repo / URL parse
     if "/" in query and " " not in query:
         # Extract author/repo
@@ -126,12 +136,12 @@ def search_hf_models(query, device_profile, limit=20):
         elif len(query.split("/")) >= 2:
             path_parts = query.split("/")
             repo_id = f"{path_parts[0]}/{path_parts[1]}"
-            
+
         url = f"{HF_API_BASE}/models/{repo_id}"
         result = _get(url)
         if result:
             raw_results = [result]
-    
+
     # 2. Text Search
     if not raw_results:
         q_lower = query.lower()

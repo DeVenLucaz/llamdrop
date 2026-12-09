@@ -6,8 +6,6 @@ Also provides threshold alerts.
 """
 
 import threading
-import time
-import os
 
 # Centralized RAM utilities from specs.py
 try:
@@ -20,7 +18,8 @@ except ImportError:
                 for line in f:
                     if line.startswith("MemAvailable"):
                         return round(int(line.split()[1]) / 1024 / 1024, 2)
-        except Exception: pass
+        except (OSError, ValueError, IndexError):
+            pass
         return 0.0
 
     def read_ram_full():

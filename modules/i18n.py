@@ -6,7 +6,6 @@ Contributors: add your language by adding a new dict entry.
 """
 
 import os
-import json
 
 LANGS = {
     "en": "English",
@@ -285,7 +284,7 @@ def load_language():
             lang = f.read().strip()
         if lang in STRINGS:
             _current_lang = lang
-    except Exception:
+    except OSError:
         _current_lang = "en"
 
     # Bug #17 fix: warn on startup if any language is missing translation keys
@@ -302,7 +301,7 @@ def save_language(lang_code):
             os.makedirs(os.path.dirname(LANG_FILE), exist_ok=True)
             with open(LANG_FILE, "w") as f:
                 f.write(lang_code)
-        except Exception:
+        except OSError:
             pass
 
 

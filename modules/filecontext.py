@@ -10,6 +10,14 @@ v0.8.5 — new module
 """
 
 import os
+import re
+
+try:
+    from logger import get_logger
+except ImportError:
+    from modules.logger import get_logger
+
+_log = get_logger(__name__)
 
 # Characters per token (rough estimate, conservative for most models)
 _CHARS_PER_TOKEN = 3.5
@@ -47,12 +55,12 @@ def _read_pdf(path):
     try:
         with open(path, "rb") as f:
             raw = f.read()
-        import re
         # Extract runs of printable ASCII (≥4 chars) — crude but dependency-free
         chunks = re.findall(rb"[ -~\t\n\r]{4,}", raw)
         text = "\n".join(c.decode("ascii", errors="replace") for c in chunks)
         return text if text.strip() else None
-    except Exception:
+    except OSError as exc:
+        _log.warning("Failed to read PDF %s: %s", path, exc)
         return None
 
 
@@ -80,8 +88,9 @@ def load_file(path):
         else:
             content = _read_txt(path)
             return content, None
-    except Exception as e:
-        return None, f"Could not read file: {e}"
+    except OSError as exc:
+        _log.warning("Could not read file %s: %s", path, exc)
+        return None, f"Could not read file: {exc}"
 
 
 def truncate_to_context(content, ctx_size, label="file"):
@@ -114,13 +123,13 @@ def build_file_system_prompt(base_system_prompt, file_content, filename):
     """
     short_name = os.path.basename(filename)
     injection = (
-        f"You are working in focused mode. The user has provided a file for you to work with.\n"
+        "You are working in focused mode. The user has provided a file for you to work with.\n"
         f"File: {short_name}\n"
-        f"---BEGIN FILE CONTENT---\n"
+        "---BEGIN FILE CONTENT---\n"
         f"{file_content}\n"
-        f"---END FILE CONTENT---\n\n"
-        f"Answer questions, summarise, analyse, or assist based on this file. "
-        f"If asked something unrelated to the file, you may answer but note it is outside the file scope.\n\n"
+        "---END FILE CONTENT---\n\n"
+        "Answer questions, summarise, analyse, or assist based on this file. "
+        "If asked something unrelated to the file, you may answer but note it is outside the file scope.\n\n"
     )
     if base_system_prompt:
         return injection + base_system_prompt
@@ -157,7 +166,7 @@ def prompt_for_file(ctx_size):
             common_dirs.append(d)
 
     if common_dirs:
-        print(f"  Common paths:")
+        print("  Common paths:")
         for d in common_dirs[:3]:
             print(f"    {d}")
         print("")

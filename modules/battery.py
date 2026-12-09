@@ -8,8 +8,6 @@ Shows battery drop per inference and warns on low battery.
 """
 
 import os
-import threading
-import time
 
 
 # Common battery paths — tried in order
@@ -32,7 +30,7 @@ def _read_file(path):
     try:
         with open(path) as f:
             return f.read().strip()
-    except Exception:
+    except OSError:
         return None
 
 
@@ -151,4 +149,3 @@ class InferenceBatteryTracker:
         if d <= 0:
             return ""  # No drop (charging or instant)
         return f"🔋 -{d}% this response"
-  

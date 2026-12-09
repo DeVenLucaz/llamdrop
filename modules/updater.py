@@ -8,11 +8,19 @@ v0.5 additions:
 - Preserves models/, sessions/, bin/ — only updates code files
 """
 
-import urllib.request
 import json
 import os
-import time
 import re
+import time
+import urllib.error
+import urllib.request
+
+try:
+    from logger import get_logger
+except ImportError:
+    from modules.logger import get_logger
+
+_log = get_logger(__name__)
 
 
 GITHUB_RAW      = "https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main"
@@ -28,26 +36,38 @@ CHECK_INTERVAL  = 86400  # 24 hours
 # All code files that self-update should pull
 # Key: local path relative to LLAMDROP_DIR, Value: GitHub path
 UPDATE_FILES = {
-    "llamdrop.py":               "llamdrop.py",
-    "modules/device.py":         "modules/device.py",
-    "modules/browser.py":        "modules/browser.py",
-    "modules/downloader.py":     "modules/downloader.py",
-    "modules/launcher.py":       "modules/launcher.py",
-    "modules/chat.py":           "modules/chat.py",
-    "modules/ram_monitor.py":    "modules/ram_monitor.py",
-    "modules/hf_search.py":      "modules/hf_search.py",
-    "modules/i18n.py":           "modules/i18n.py",
-    "modules/updater.py":        "modules/updater.py",
-    "modules/benchmarks.py":     "modules/benchmarks.py",
-    "modules/doctor.py":         "modules/doctor.py",
-    "modules/config.py":         "modules/config.py",
-    "modules/battery.py":        "modules/battery.py",
-    "models.json":               "models.json",
+    "llamdrop.py": "llamdrop.py",
+    "modules/__init__.py": "modules/__init__.py",
+    "modules/logger.py": "modules/logger.py",
+    "modules/device.py": "modules/device.py",
+    "modules/browser.py": "modules/browser.py",
+    "modules/downloader.py": "modules/downloader.py",
+    "modules/download_transport.py": "modules/download_transport.py",
+    "modules/launcher.py": "modules/launcher.py",
+    "modules/chat.py": "modules/chat.py",
+    "modules/chat_ui.py": "modules/chat_ui.py",
+    "modules/prompts.py": "modules/prompts.py",
+    "modules/inference.py": "modules/inference.py",
+    "modules/ram_monitor.py": "modules/ram_monitor.py",
+    "modules/hf_search.py": "modules/hf_search.py",
+    "modules/i18n.py": "modules/i18n.py",
+    "modules/updater.py": "modules/updater.py",
+    "modules/benchmarks.py": "modules/benchmarks.py",
+    "modules/doctor.py": "modules/doctor.py",
+    "modules/doctor_checks.py": "modules/doctor_checks.py",
+    "modules/config.py": "modules/config.py",
+    "modules/battery.py": "modules/battery.py",
+    "modules/filecontext.py": "modules/filecontext.py",
+    "modules/specs.py": "modules/specs.py",
+    "modules/specs_types.py": "modules/specs_types.py",
+    "modules/specs_format.py": "modules/specs_format.py",
+    "modules/hw_detect.py": "modules/hw_detect.py",
+    "modules/tui_menu.py": "modules/tui_menu.py",
+    "modules/views.py": "modules/views.py",
+    "modules/prober.py": "modules/prober.py",
+    "models.json": "models.json",
     "modules/backends/__init__.py": "modules/backends/__init__.py",
-    "modules/backends/ollama.py":   "modules/backends/ollama.py",
-    "modules/filecontext.py":        "modules/filecontext.py",
-    "modules/specs.py":              "modules/specs.py",
-    "modules/prober.py":             "modules/prober.py",
+    "modules/backends/ollama.py": "modules/backends/ollama.py",
 }
 
 # Files that should NEVER be touched by update
@@ -77,7 +97,8 @@ def _fetch_text(url, timeout=10):
         )
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode("utf-8")
-    except Exception:
+    except (urllib.error.URLError, OSError, UnicodeDecodeError) as exc:
+        _log.debug("Fetch failed for %s: %s", url, exc)
         return None
 
 
@@ -93,26 +114,26 @@ def _extract_version(text):
 def _version_tuple(v):
     try:
         return tuple(int(x.split("-")[0]) for x in v.split("."))
-    except Exception:
+    except (AttributeError, ValueError):
         return (0, 0, 0)
 
 
 def get_local_version():
     local_main = os.path.join(LLAMDROP_DIR, "llamdrop.py")
     try:
-        with open(local_main) as f:
+        with open(local_main, encoding="utf-8") as f:
             text = f.read()
         return _extract_version(text) or "0.0.0"
-    except Exception:
+    except OSError:
         return "0.0.0"
 
 
 def get_local_catalog_version():
     try:
-        with open(LOCAL_MODELS) as f:
+        with open(LOCAL_MODELS, encoding="utf-8") as f:
             data = json.load(f)
         return data.get("version", "0.0.0")
-    except Exception:
+    except (OSError, json.JSONDecodeError, AttributeError):
         return "0.0.0"
 
 
@@ -144,19 +165,19 @@ def check_app_version(current_version):
 
 def _last_check_time():
     try:
-        with open(UPDATE_CACHE) as f:
+        with open(UPDATE_CACHE, encoding="utf-8") as f:
             return float(f.read().strip())
-    except Exception:
+    except (OSError, ValueError):
         return 0.0
 
 
 def _save_check_time():
     try:
         os.makedirs(LLAMDROP_DIR, exist_ok=True)
-        with open(UPDATE_CACHE, "w") as f:
+        with open(UPDATE_CACHE, "w", encoding="utf-8") as f:
             f.write(str(time.time()))
-    except Exception:
-        pass
+    except OSError as exc:
+        _log.debug("Could not save update check cache: %s", exc)
 
 
 def should_check_for_updates():
@@ -169,11 +190,11 @@ def check_catalog_update(silent=True):
         return "no_network"
     try:
         remote = json.loads(text)
-    except Exception:
+    except json.JSONDecodeError:
         return "error"
 
     remote_ver = remote.get("version", "0.0.0")
-    local_ver  = get_local_catalog_version()
+    local_ver = get_local_catalog_version()
 
     if _version_tuple(remote_ver) <= _version_tuple(local_ver):
         _save_check_time()
@@ -181,11 +202,12 @@ def check_catalog_update(silent=True):
 
     try:
         os.makedirs(LLAMDROP_DIR, exist_ok=True)
-        with open(LOCAL_MODELS, "w") as f:
+        with open(LOCAL_MODELS, "w", encoding="utf-8") as f:
             f.write(text)
         _save_check_time()
         return "updated"
-    except Exception:
+    except OSError as exc:
+        _log.warning("Failed updating local models.json: %s", exc)
         return "error"
 
 
@@ -200,10 +222,10 @@ def run_background_update(current_version):
         if is_newer:
             try:
                 cache_file = os.path.join(LLAMDROP_DIR, ".version_notice")
-                with open(cache_file, "w") as f:
+                with open(cache_file, "w", encoding="utf-8") as f:
                     f.write(latest)
-            except Exception:
-                pass
+            except OSError as exc:
+                _log.debug("Could not write version notice: %s", exc)
 
     t = threading.Thread(target=_do_check, daemon=True)
     t.start()
@@ -213,11 +235,11 @@ def run_background_update(current_version):
 def get_pending_version_notice():
     cache_file = os.path.join(LLAMDROP_DIR, ".version_notice")
     try:
-        with open(cache_file) as f:
+        with open(cache_file, encoding="utf-8") as f:
             version = f.read().strip()
         os.remove(cache_file)
         return version
-    except Exception:
+    except OSError:
         return None
 
 
@@ -314,7 +336,7 @@ def run_self_update(current_version, verbose=True):
         p("  Cancelled.")
         return "cancelled"
 
-    p(f"\n  Downloading updates...")
+    p("\n  Downloading updates...")
 
     # Bug #6 fix: resolve the actual install directory from this file's location
     # rather than always writing to ~/.llamdrop/.  If llamdrop is installed
@@ -360,13 +382,13 @@ def run_self_update(current_version, verbose=True):
             if verbose:
                 p(f"  {GREEN}✓{RESET} {local_rel}")
             success_count += 1
-        except Exception as e:
+        except OSError as e:
             if verbose:
                 p(f"  {RED}✗{RESET} {local_rel} — {e}")
             fail_count += 1
             try:
                 os.remove(tmp_path)
-            except Exception:
+            except OSError:
                 pass
 
     # Step 6: Summary
@@ -381,10 +403,10 @@ def run_self_update(current_version, verbose=True):
 
     if fail_count == 0:
         p(f"  {GREEN}{BOLD}✓ llamdrop updated to v{latest_version}{RESET}")
-        p(f"  Restart llamdrop to use the new version.")
+        p("  Restart llamdrop to use the new version.")
     else:
         p(f"  {YELLOW}⚠ Update partially completed. Some files failed.{RESET}")
-        p(f"  Try again or reinstall with the install command.")
+        p("  Try again or reinstall with the install command.")
 
     _save_check_time()
     return "updated" if fail_count == 0 else "error"
@@ -398,12 +420,12 @@ def _refresh_catalog_silent():
     try:
         remote = json.loads(text)
         remote_ver = remote.get("version", "0.0.0")
-        local_ver  = get_local_catalog_version()
+        local_ver = get_local_catalog_version()
         if _version_tuple(remote_ver) > _version_tuple(local_ver):
-            with open(LOCAL_MODELS, "w") as f:
+            with open(LOCAL_MODELS, "w", encoding="utf-8") as f:
                 f.write(text)
-    except Exception:
-        pass
+    except (OSError, json.JSONDecodeError, AttributeError) as exc:
+        _log.debug("Silent catalog refresh skipped: %s", exc)
 
 
 def run_engine_update(verbose=True):
@@ -415,7 +437,7 @@ def run_engine_update(verbose=True):
     from config import load_config
     config = load_config()
     platform = config.get("platform", "termux")
-    
+
     p("\n  \033[1mUpdate llama.cpp engine\033[0m\n")
     if platform == "termux":
         p("  Running Termux package update for llama-cpp...")

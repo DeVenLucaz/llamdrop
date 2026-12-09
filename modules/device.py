@@ -48,7 +48,7 @@ def get_ram_info():
             "swap_total_gb":     round(swap_total_kb / 1024 / 1024, 1),
             "ok":                True
         }
-    except Exception as e:
+    except (OSError, ValueError) as e:
         return {
             "total_gb": 0, "available_gb": 0, "effective_avail_gb": 0,
             "used_gb": 0, "swap_free_gb": 0, "swap_total_gb": 0,
@@ -135,7 +135,7 @@ def get_cpu_info():
             "arch":  arch,
             "ok":    True
         }
-    except Exception as e:
+    except OSError as e:
         return {"chip": "Unknown", "cores": 1, "arch": "unknown", "ok": False, "error": str(e)}
 
 
@@ -147,7 +147,7 @@ def get_storage_info():
         free_gb  = round((stat.f_bavail * stat.f_frsize) / 1024 / 1024 / 1024, 1)
         total_gb = round((stat.f_blocks * stat.f_frsize) / 1024 / 1024 / 1024, 1)
         return {"free_gb": free_gb, "total_gb": total_gb, "ok": True}
-    except Exception as e:
+    except OSError as e:
         return {"free_gb": 0, "total_gb": 0, "ok": False, "error": str(e)}
 
 
@@ -160,7 +160,7 @@ def detect_platform():
             with open("/proc/device-tree/model", "r") as f:
                 if "Raspberry Pi" in f.read():
                     return "raspberry_pi"
-        except Exception:
+        except OSError:
             pass
     if platform.system() == "Linux":
         return "linux"
@@ -287,9 +287,9 @@ def _detect_ollama():
         try:
             urllib.request.urlopen("http://localhost:11434/api/tags", timeout=2)
             return {"installed": True, "running": True}
-        except Exception:
+        except (OSError, urllib.error.URLError):
             return {"installed": True, "running": False}
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return {"installed": False, "running": False}
 
 

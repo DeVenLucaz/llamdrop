@@ -11,10 +11,9 @@ API: Ollama runs locally at http://localhost:11434
 """
 
 import json
-import os
 import subprocess
-import urllib.request
 import urllib.error
+import urllib.request
 
 
 OLLAMA_BASE = "http://localhost:11434"
@@ -32,7 +31,7 @@ def is_ollama_installed():
             capture_output=True, text=True
         )
         return result.returncode == 0
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -45,7 +44,7 @@ def is_ollama_running():
         )
         with urllib.request.urlopen(req, timeout=3) as resp:
             return resp.status == 200
-    except Exception:
+    except (urllib.error.URLError, OSError):
         return False
 
 
@@ -69,7 +68,7 @@ def list_models():
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
         return [m["name"] for m in data.get("models", [])]
-    except Exception:
+    except (urllib.error.URLError, OSError, json.JSONDecodeError):
         return []
 
 
@@ -103,13 +102,13 @@ def pull_model(model_name, on_progress=None):
             return False, f"ollama pull exited with code {proc.returncode}"
     except FileNotFoundError:
         return False, "ollama binary not found — is Ollama installed?"
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
 
 
 # ── Inference ─────────────────────────────────────────────────────────────────
 
-def run_inference(model_name, prompt, max_tokens=300, temperature=0.7, 
+def run_inference(model_name, prompt, max_tokens=300, temperature=0.7,
                   device_profile=None):
     """
     Run a single inference via the Ollama HTTP API.
@@ -177,7 +176,7 @@ def run_inference(model_name, prompt, max_tokens=300, temperature=0.7,
     except json.JSONDecodeError as e:
         print(f"\n  Ollama response parse error: {e}")
         return None, None
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print(f"\n  Ollama inference error: {e}")
         return None, None
 
@@ -195,7 +194,7 @@ def parse_tps_from_response(raw_output):
         if eval_count > 0 and eval_duration > 0:
             gen_tps = round(eval_count / (eval_duration / 1e9), 2)
             return gen_tps, 0.0
-    except Exception:
+    except (json.JSONDecodeError, TypeError, ValueError):
         pass
     return 0.0, 0.0
 
@@ -219,7 +218,7 @@ def get_info():
                 capture_output=True, text=True
             )
             version = result.stdout.strip()
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             pass
 
     return {

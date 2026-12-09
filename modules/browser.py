@@ -12,28 +12,34 @@ import os
 try:
     from benchmarks import get_all_benchmarks
 except ImportError:
-    def get_all_benchmarks(): return {}
+    def get_all_benchmarks():
+        return {}
 
 try:
-    from modules.specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier, Tier
+    from modules.specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier
 except ImportError:
     try:
-        from specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier, Tier
+        from specs import dp_ram_avail_gb, dp_ram_total_gb, dp_cpu_name, dp_tier
     except ImportError:
         def dp_ram_avail_gb(p):
-            if hasattr(p, "ram_effective_gb"): return p.ram_effective_gb
+            if hasattr(p, "ram_effective_gb"):
+                return p.ram_effective_gb
             return p.get("ram", {}).get("available_gb", 0) if hasattr(p, "get") else 0
+
         def dp_ram_total_gb(p):
-            if hasattr(p, "ram_total_gb"): return p.ram_total_gb
+            if hasattr(p, "ram_total_gb"):
+                return p.ram_total_gb
             return p.get("ram", {}).get("total_gb", 0) if hasattr(p, "get") else 0
+
         def dp_cpu_name(p):
-            if hasattr(p, "cpu_model"): return p.cpu_model
+            if hasattr(p, "cpu_model"):
+                return p.cpu_model
             return p.get("cpu", {}).get("chip", "Unknown") if hasattr(p, "get") else "Unknown"
+
         def dp_tier(p):
-            if hasattr(p, "tier"): return p.tier
+            if hasattr(p, "tier"):
+                return p.tier
             return p.get("device_class", "low") if hasattr(p, "get") else "low"
-        class Tier:
-            LOW = "low"; MID = "mid"; HIGH = "high"
 
 
 # ── Tier hierarchy (matches specs.py Tier class) ──────────────────────────────
@@ -69,7 +75,7 @@ def load_models(models_json_path=None):
         user_json = os.path.expanduser("~/.llamdrop/models.json")
         repo_json = os.path.join(os.path.dirname(__file__), "..", "models.json")
         fallback_json = "models.json"
-        
+
         if os.path.exists(user_json) and os.path.exists(repo_json):
             if os.path.getmtime(repo_json) > os.path.getmtime(user_json):
                 models_json_path = repo_json
@@ -232,7 +238,6 @@ def draw_model_list(stdscr, models, selected, scroll_offset, list_top, list_heig
         size_ram= model["_best_variant"].get("min_ram_gb", 0)
         name    = model.get("name", "Unknown")
         params  = model.get("params", "")
-        tier    = model.get("tier", 2)
         verified= model.get("verified", False)
 
         # Status indicator
@@ -289,7 +294,6 @@ def draw_detail_panel(stdscr, model, detail_top, width):
     license_   = model.get("license", "")
     notes      = model.get("notes", "")
     confirmed  = model.get("confirmed_devices", [])
-    compat     = model.get("_compatibility", "good")
 
     stdscr.attron(curses.color_pair(2))
     stdscr.addstr(detail_top, 0, "─" * width)
@@ -422,10 +426,10 @@ def run_browser(stdscr, all_models, device_profile):
             filter_parts.append(f"{CATEGORY_ICONS.get(active_category, active_category)}")
         if active_provider:
             filter_parts.append(f"🏢 {active_provider}")
-        
+
         filter_label = " + ".join(filter_parts) if filter_parts else "All"
         filter_label += f" ({len(display_models)}) [C/P]"
-        
+
         draw_header(stdscr, device_profile, width, filter_label)
         draw_model_list(stdscr, display_models, selected, scroll_offset, list_top, list_height, width, benchmarks)
 
