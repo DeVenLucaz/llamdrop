@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from chat import _build_prompt, _extract_response
 
 class TestPrompts(unittest.TestCase):
-    
+
     def test_build_chatml(self):
         history = [{"role": "user", "content": "Hello"}]
         system = "You are AI"
