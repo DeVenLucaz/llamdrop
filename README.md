@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Linux%20%7C%20RPi-green.svg)]()
 [![Status](https://img.shields.io/badge/Status-Active-brightgreen.svg)]()
 [![Free Forever](https://img.shields.io/badge/Free-Forever-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.10.2-blue.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.10.3-blue.svg)]()
 
 ---
 
@@ -125,14 +125,28 @@ The browser automatically hides models outside your device's tier — you only s
 ## Usage
 
 ```bash
-llamdrop              # Launch UI
-llamdrop update       # Update to latest version
-llamdrop doctor       # Check install health
+llamdrop                   # Launch interactive TUI
+llamdrop specs             # Print detected hardware profile and tier
+llamdrop doctor            # Check install health
 llamdrop doctor --cleanup  # Remove orphaned partial downloads
-llamdrop version      # Show version
+llamdrop update            # Update to latest version
+llamdrop version           # Show version
 ```
 
-**Chat commands:** `/help` `/export` `/clear` `/ram` `/quit`
+**Install / develop from a fresh clone:**
+
+```bash
+git clone https://github.com/DeVenLucaz/llamdrop.git
+cd llamdrop
+pip install -e .                 # Core runtime uses Python 3.10+ stdlib only
+python3 -m unittest discover -s tests -v
+
+# Optional dev tools (lint, typecheck, coverage):
+pip install -r requirements-dev.txt
+pytest --cov
+```
+
+**Chat commands:** `/help` `/save` `/export` `/clear` `/trim` `/ram` `/quit`
 
 For full usage guides, see the [Wiki](https://github.com/DeVenLucaz/llamdrop/wiki).
 
@@ -157,34 +171,51 @@ For full usage guides, see the [Wiki](https://github.com/DeVenLucaz/llamdrop/wik
 
 ```
 llamdrop/
-├── llamdrop.py          # Main entry point + CLI (update, doctor, version)
-├── install.sh           # One-line installer (Linux/Android)
-├── models.json          # Verified model catalog (tiers 1-5)
-├── CHANGELOG.md         # Full version history
-├── LTS_V1.md            # LLAMdrop 1.0 LTS Master Plan
+├── llamdrop.py              # Main entry point + CLI (update, doctor, specs, version)
+├── install.sh               # One-line installer (Linux/Android)
+├── models.json              # Verified model catalog (tiers 1-5)
+├── pyproject.toml           # PEP 621 package metadata + ruff/mypy/pytest config
+├── requirements.txt         # Runtime dependency manifest (stdlib only)
+├── requirements-dev.txt     # Development & CI tooling (pytest, ruff, mypy)
+├── requirements.lock        # Runtime dependency lockfile
+├── CHANGELOG.md             # Full version history
+├── LTS_V1.md                # LLAMdrop 1.0 LTS Master Plan
 ├── modules/
-│   ├── specs.py         # Full device profiling — DeviceProfile dataclass, tier, backend, flags
-│   ├── device.py        # Hardware detection bridge + legacy compat
-│   ├── browser.py       # Model browser — verified catalog + HF live search
-│   ├── downloader.py    # Resilient downloader + GGUF phone scanner
-│   ├── launcher.py      # llama.cpp wrapper + Vulkan + mmap + DeviceProfile-aware
-│   ├── prober.py        # Dynamic hardware benchmark prober
-│   ├── chat.py          # Chat loop + inference extraction + backend dispatch
-│   ├── ram_monitor.py   # Live RAM tracking and display
-│   ├── hf_search.py     # Live HuggingFace search
-│   ├── i18n.py          # Multi-language UI strings (EN/HI/ES/PT/AR)
-│   ├── updater.py       # Self-update + background catalog updater
-│   ├── benchmarks.py    # Tokens/sec benchmark storage (rolling average, 5 runs)
-│   ├── doctor.py        # Install health checker + partial download cleanup
-│   ├── config.py        # User config file with mtime-aware hot-reload
-│   ├── battery.py       # Battery monitoring during inference
-│   ├── filecontext.py   # File attachment for chat context
+│   ├── __init__.py          # Package marker
+│   ├── logger.py            # Structured logging (~/.llamdrop/logs/llamdrop.log)
+│   ├── tui_menu.py          # Curses main menu rendering and banner helpers
+│   ├── views.py             # Interactive sub-screens (HF search, device, models, sessions)
+│   ├── specs.py             # Device tier classification, backend selection, runtime flags
+│   ├── specs_types.py       # Platform, Tier, Backend, GPUVendor, DeviceProfile types
+│   ├── hw_detect.py         # OS, RAM, CPU, GPU, Android, and storage probes
+│   ├── specs_format.py      # Device profile card & model recommendation formatting
+│   ├── device.py            # Hardware detection bridge + legacy dict compatibility
+│   ├── browser.py           # Model browser — verified catalog + HF live search
+│   ├── downloader.py        # Smart variant selection, GGUF phone scanner & download orchestration
+│   ├── download_transport.py# wget/urllib transfer, resume, and progress bar helpers
+│   ├── launcher.py          # llama.cpp wrapper + Vulkan + mmap + DeviceProfile-aware
+│   ├── prober.py            # Dynamic hardware benchmark prober
+│   ├── chat.py              # Chat loop, session save/load, RAM-aware context trimming
+│   ├── chat_ui.py           # Chat header, help text, markdown export, exit prompt
+│   ├── prompts.py           # ChatML/Llama3/Gemma/Phi3 prompt builders & response extraction
+│   ├── inference.py         # llama-cli subprocess runner, spinner, RAM watcher, dispatch
+│   ├── ram_monitor.py       # Live RAM tracking and display
+│   ├── hf_search.py         # Live HuggingFace search
+│   ├── i18n.py              # Multi-language UI strings (EN/HI/ES/PT/AR)
+│   ├── updater.py           # Self-update + background catalog updater
+│   ├── benchmarks.py        # Tokens/sec benchmark storage (rolling average, 5 runs)
+│   ├── doctor.py            # Diagnostics summary, partial cleanup, auto-fix runner
+│   ├── doctor_checks.py     # Binary, RAM, storage, directory, catalog & network checks
+│   ├── config.py            # User config file with mtime-aware hot-reload
+│   ├── battery.py           # Battery monitoring during inference
+│   ├── filecontext.py       # File attachment for chat context
 │   └── backends/
-│       ├── __init__.py  # Backends package
-│       └── ollama.py    # Ollama HTTP backend (auto-detected)
+│       ├── __init__.py      # Backends package
+│       └── ollama.py        # Ollama HTTP backend (auto-detected)
+├── tests/                   # Offline unittest/pytest suite (36 tests)
 └── docs/
-    ├── CONTRIBUTING.md  # How to contribute
-    └── DEVICES.md       # Community device compatibility list
+    ├── CONTRIBUTING.md      # How to contribute
+    └── DEVICES.md           # Community device compatibility list
 ```
 
 ---

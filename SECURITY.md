@@ -37,4 +37,3 @@ You'll get a response within 7 days. If the issue is confirmed, a fix will be re
 - A model producing harmful or incorrect text — that's a model behavior issue, not a llamdrop bug
 - Slow performance or crashes — report those as regular Issues
 - Risks that require physical access to the device
-- 

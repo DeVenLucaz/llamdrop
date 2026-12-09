@@ -107,6 +107,27 @@ jobs:
           sys.exit(failed)
           "
 
+      - name: Install dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Lint with ruff
+        run: ruff check llamdrop.py modules tests
+
+      - name: Typecheck core modules with mypy
+        run: mypy
+
+      - name: Run unit test suite (unittest)
+        env:
+          LLAMDROP_DISABLE_FILE_LOG: "1"
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Run pytest with coverage
+        env:
+          LLAMDROP_DISABLE_FILE_LOG: "1"
+        run: pytest --cov --cov-report=term-missing
+
       - name: Check VERSION string exists
         run: |
           python3 -c "

@@ -1,5 +1,27 @@
 # llamdrop Changelog
 
+## v0.10.3 — Modularity, Packaging, Logging & Test Suite Expansion
+
+### Architecture & Packaging
+- **Standard Python Packaging & Manifests**: Added `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `requirements.lock`, `.gitignore`, and `modules/__init__.py` so fresh clones can install, run, and test cleanly.
+- **Modular Code Split (<500 LOC per file)**: Split oversized modules into focused single-responsibility files while preserving public module APIs:
+  - `llamdrop.py` → extracted `modules/tui_menu.py` and `modules/views.py`
+  - `modules/specs.py` → extracted `modules/specs_types.py`, `modules/hw_detect.py`, and `modules/specs_format.py`
+  - `modules/chat.py` → extracted `modules/prompts.py`, `modules/inference.py`, and `modules/chat_ui.py`
+  - `modules/doctor.py` → extracted `modules/doctor_checks.py`
+  - `modules/downloader.py` → extracted `modules/download_transport.py`
+- **Structured Logging & Typed Error Handling**: Added `modules/logger.py` (`~/.llamdrop/logs/llamdrop.log` with non-fatal fallback) and replaced broad `except Exception` / bare `except:` blocks across all modules with explicit exception types.
+
+### Bug Fixes & Sync
+- **Prompt Format Lookup**: Fixed `_lookup_prompt_format()` in `modules/tui_menu.py` so passing a `models.json` file path loads the catalog JSON instead of silently falling back to `chatml`.
+- **ROCm Detection Guard**: Added `Platform.WSL` to `modules/specs_types.py`, preventing an `AttributeError` in `hw_detect.py` when `rocm-smi` is present on Linux.
+- **Installer & Self-Updater Sync**: Updated `install.sh` and `modules/updater.py` (`UPDATE_FILES`) to include all newly split modules.
+- **Release Validation Workflow**: Updated `.github/workflows/release-validation.yml` to compile all modules dynamically, run the unit test suite on Linux, and validate `models.json` against the curated v0.10.x catalog.
+
+### Testing & CI
+- **Expanded Offline Unit Tests**: Added `tests/test_config.py`, `tests/test_downloader.py`, `tests/test_doctor.py`, `tests/test_browser.py`, `tests/test_chat_session.py`, and `tests/test_filecontext_and_misc.py` (36 total tests running cleanly via `unittest` or `pytest`).
+- **CI Lint, Typecheck & Coverage**: Updated `.github/workflows/code-check.yml` to enforce `ruff`, `mypy`, `unittest`, and `pytest --cov`.
+
 ## v0.10.2 — Model Browser Compatibility & CLI Enhancements
 
 ### Bug Fixes

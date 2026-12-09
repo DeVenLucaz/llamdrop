@@ -47,15 +47,23 @@ Seriously — it helps people find llamdrop when they search for the same proble
 
 ### Philosophy
 - Keep it simple. This codebase should be readable by someone learning Python.
-- No unnecessary dependencies. Standard library + `rich` for UI only.
-- Every function should do one thing and have a comment explaining *why*, not just *what*.
-- Error messages must be in plain language. No stack traces shown to users.
+- Keep modules focused and under 500 lines.
+- No unnecessary dependencies. Core runtime uses the Python standard library only (`pdfminer.six` is optional for PDF file context).
+- Every function should do one thing and have a docstring or comment explaining *why*, not just *what*.
+- Error messages must be in plain language. Use typed exception handling and `modules/logger.py` rather than swallowing failures silently.
 
-### Code style
-- Python 3.8+ compatible (works on older Termux Python versions)
+### Code style & local checks
+- Python 3.10+ compatible (works across Termux and modern Linux distros)
 - Snake_case for functions and variables
-- Type hints encouraged but not required
-- Keep functions under 40 lines where possible
+- Type hints encouraged on public functions
+- Before opening a PR, run:
+  ```bash
+  python3 -m unittest discover -s tests -v
+  # With dev tools installed (pip install -r requirements-dev.txt):
+  ruff check llamdrop.py modules tests
+  mypy
+  pytest --cov
+  ```
 
 ### Pull Request process
 1. Fork the repo

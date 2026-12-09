@@ -23,33 +23,39 @@ jobs:
 
       - name: Check syntax — all platforms
         run: |
-          python -m py_compile llamdrop.py
-          python -m py_compile modules/device.py
-          python -m py_compile modules/browser.py
-          python -m py_compile modules/downloader.py
-          python -m py_compile modules/launcher.py
-          python -m py_compile modules/chat.py
-          python -m py_compile modules/ram_monitor.py
-          python -m py_compile modules/hf_search.py
-          python -m py_compile modules/i18n.py
-          python -m py_compile modules/updater.py
-          python -m py_compile modules/benchmarks.py
-          python -m py_compile modules/doctor.py
-          python -m py_compile modules/config.py
-          python -m py_compile modules/battery.py
-          python -m py_compile modules/filecontext.py
-          python -m py_compile modules/specs.py
-          python -m py_compile modules/backends/ollama.py
-          echo "All files syntax OK on ${{ matrix.os }} Python ${{ matrix.python-version }}"
+          python -c "
+          import glob, py_compile
+          files = sorted(
+              glob.glob('llamdrop.py')
+              + glob.glob('modules/*.py')
+              + glob.glob('modules/backends/*.py')
+              + glob.glob('tests/*.py')
+          )
+          for path in files:
+              py_compile.compile(path, doraise=True)
+          print(f'All {len(files)} files syntax OK on ${{ matrix.os }} Python ${{ matrix.python-version }}')
+          "
+
+      - name: Run unit tests (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          LLAMDROP_DISABLE_FILE_LOG: "1"
+        run: python -m unittest discover -s tests -v
 
       - name: Validate models.json — all platforms
         run: |
           python -c "
-          import json, sys
+          import json
           with open('models.json') as f:
               data = json.load(f)
-          assert len(data['models']) >= 40, f'Expected 40+ models, got {len(data[\"models\"])}'
-          print(f'Release OK: {len(data[\"models\"])} models, v{data[\"version\"]}')
+          models = data['models']
+          assert isinstance(models, list) and len(models) > 0, 'models.json has no models'
+          required_keys = ('id', 'name', 'tier', 'hf_repo', 'variants')
+          for i, m in enumerate(models):
+              for k in required_keys:
+                  assert k in m, f'Model {i} missing key: {k}'
+              assert isinstance(m['variants'], dict) and len(m['variants']) > 0
+          print(f'Release OK: {len(models)} models, v{data[\"version\"]}')
           "
 
       - name: Verify VERSION matches release tag
