@@ -41,7 +41,7 @@ except ImportError:
 _log = get_logger(__name__)
 
 
-def show_hf_search(device_profile, version: str = "0.10.3"):
+def show_hf_search(device_profile, version: str = "0.10.4"):
     """Prompt for a HuggingFace query and launch the curses result browser."""
     os.system("clear")
     print_banner(version)
@@ -68,7 +68,7 @@ def show_hf_search(device_profile, version: str = "0.10.3"):
     return curses.wrapper(run_browser, results, device_profile)
 
 
-def show_device_info(device_profile, vulkan_info=None, version: str = "0.10.3") -> None:
+def show_device_info(device_profile, vulkan_info=None, version: str = "0.10.4") -> None:
     """Display the hardware profile card, model recommendations, and live RAM."""
     os.system("clear")
     print_banner(version)
@@ -162,7 +162,7 @@ def show_device_info(device_profile, vulkan_info=None, version: str = "0.10.3") 
     input(f"  {t('press_enter_back')}")
 
 
-def show_downloaded_models(device_profile, version: str = "0.10.3"):
+def show_downloaded_models(device_profile, version: str = "0.10.4"):
     """List managed and discovered local GGUF models, allowing launch or deletion."""
     while True:
         os.system("clear")
@@ -249,7 +249,7 @@ def show_downloaded_models(device_profile, version: str = "0.10.3"):
         return combined[choice - 1]
 
 
-def show_sessions(version: str = "0.10.3"):
+def show_sessions(version: str = "0.10.4"):
     """List saved chat sessions for resuming or deleting."""
     while True:
         os.system("clear")
@@ -312,7 +312,7 @@ def show_sessions(version: str = "0.10.3"):
         return load_session(sessions[choice - 1]["path"])
 
 
-def show_help(version: str = "0.10.3") -> None:
+def show_help(version: str = "0.10.4") -> None:
     """Display interactive quick-start guide and chat commands."""
     os.system("clear")
     print_banner(version)
@@ -340,7 +340,7 @@ def show_help(version: str = "0.10.3") -> None:
     input(f"  {t('press_enter_back')}")
 
 
-def show_ollama_chat(device_profile, version: str = "0.10.3") -> None:
+def show_ollama_chat(device_profile, version: str = "0.10.4") -> None:
     """Pick or pull a local Ollama model and start chatting."""
     os.system("clear")
     print_banner(version)

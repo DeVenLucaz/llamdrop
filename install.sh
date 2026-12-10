@@ -5,7 +5,10 @@
 
 LLAMDROP_DIR="$HOME/.llamdrop"
 BIN_DIR="$LLAMDROP_DIR/bin"
-LLAMDROP_RAW="https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main"
+LLAMDROP_REPO="https://github.com/DeVenLucaz/llamdrop"
+LLAMDROP_RELEASES_LATEST="${LLAMDROP_REPO}/releases/latest"
+LLAMDROP_FALLBACK_TAG="v0.10.4"
+LLAMDROP_RAW="https://raw.githubusercontent.com/DeVenLucaz/llamdrop/${LLAMDROP_FALLBACK_TAG}"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -390,6 +393,36 @@ get_llama_binary() {
   exit 1
 }
 
+resolve_release_tag() {
+  if [ -n "${LLAMDROP_RELEASE_TAG:-}" ]; then
+    echo "$LLAMDROP_RELEASE_TAG"
+    return 0
+  fi
+
+  local resolved_url=""
+  local tag=""
+
+  if command -v curl >/dev/null 2>&1; then
+    resolved_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$LLAMDROP_RELEASES_LATEST" 2>/dev/null || true)
+    if echo "$resolved_url" | grep -q '/releases/tag/'; then
+      tag=$(echo "$resolved_url" | sed 's|.*/releases/tag/||; s|[?#].*||; s|/*$||')
+    fi
+  fi
+
+  if [ -z "$tag" ] && command -v wget >/dev/null 2>&1; then
+    resolved_url=$(wget --spider -S --max-redirect=5 "$LLAMDROP_RELEASES_LATEST" 2>&1 | grep -iE '^[[:space:]]*location:' | tail -n 1 | awk '{print $2}' | tr -d '\r' || true)
+    if echo "$resolved_url" | grep -q '/releases/tag/'; then
+      tag=$(echo "$resolved_url" | sed 's|.*/releases/tag/||; s|[?#].*||; s|/*$||')
+    fi
+  fi
+
+  if echo "$tag" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]*$' && [ "$tag" != "latest" ] && [ "$tag" != "main" ] && [ "$tag" != "master" ]; then
+    echo "$tag"
+  else
+    echo "$LLAMDROP_FALLBACK_TAG"
+  fi
+}
+
 install_llamdrop() {
   step "Installing llamdrop"
 
@@ -406,10 +439,19 @@ install_llamdrop() {
     cp "$SCRIPT_SOURCE_DIR/models.json" "$LLAMDROP_DIR/"
     cp -r "$SCRIPT_SOURCE_DIR/modules/"* "$LLAMDROP_DIR/modules/" 2>/dev/null || true
   else
+    RELEASE_TAG=$(resolve_release_tag)
+    LLAMDROP_RAW="https://raw.githubusercontent.com/DeVenLucaz/llamdrop/${RELEASE_TAG}"
+    info "Downloading release ${BOLD}${RELEASE_TAG}${NC}..."
+
     for file in llamdrop.py models.json; do
-      curl -sL "$LLAMDROP_RAW/$file" -o "$LLAMDROP_DIR/$file" 2>/dev/null || \
+      curl -fsSL "$LLAMDROP_RAW/$file" -o "$LLAMDROP_DIR/$file" 2>/dev/null || \
       wget -q "$LLAMDROP_RAW/$file" -O "$LLAMDROP_DIR/$file" 2>/dev/null || true
     done
+
+    if [ ! -s "$LLAMDROP_DIR/llamdrop.py" ]; then
+      error "Failed to download llamdrop.py for release ${RELEASE_TAG}."
+      exit 1
+    fi
 
     for module in __init__.py logger.py device.py browser.py downloader.py \
                   download_transport.py launcher.py chat.py chat_ui.py \
@@ -418,7 +460,7 @@ install_llamdrop() {
                   filecontext.py config.py battery.py prober.py specs.py \
                   specs_types.py specs_format.py hw_detect.py tui_menu.py \
                   views.py; do
-      curl -sL "$LLAMDROP_RAW/modules/$module" \
+      curl -fsSL "$LLAMDROP_RAW/modules/$module" \
         -o "$LLAMDROP_DIR/modules/$module" 2>/dev/null || \
       wget -q "$LLAMDROP_RAW/modules/$module" \
         -O "$LLAMDROP_DIR/modules/$module" 2>/dev/null || true
@@ -426,7 +468,7 @@ install_llamdrop() {
 
     mkdir -p "$LLAMDROP_DIR/modules/backends"
     for backend in __init__.py ollama.py; do
-      curl -sL "$LLAMDROP_RAW/modules/backends/$backend" \
+      curl -fsSL "$LLAMDROP_RAW/modules/backends/$backend" \
         -o "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || \
       wget -q "$LLAMDROP_RAW/modules/backends/$backend" \
         -O "$LLAMDROP_DIR/modules/backends/$backend" 2>/dev/null || true

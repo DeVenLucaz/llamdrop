@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Linux%20%7C%20RPi-green.svg)]()
 [![Status](https://img.shields.io/badge/Status-Active-brightgreen.svg)]()
 [![Free Forever](https://img.shields.io/badge/Free-Forever-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.10.3-blue.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.10.4-blue.svg)]()
 
 ---
 
@@ -44,7 +44,7 @@ llamdrop is for **anyone on low-end or budget hardware** who keeps getting left 
 **Android (Termux) / Linux / Raspberry Pi:**
 
 ```bash
-curl -sL https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/install.sh | bash
+curl -fsSL https://github.com/DeVenLucaz/llamdrop/releases/latest/download/install.sh | bash
 ```
 
 Then run:
@@ -96,7 +96,7 @@ Two commands. No compilation. No configuration. No account needed.
 - ⚡ **Independent Engine Updates** — Update the `llama.cpp` core engine separately from the UI scripts.
 - 🔓 **Full Control** — Toggle to unhide models that exceed your physical RAM (`[U]`), force specific backends (`backend`), or disable thermal/battery safeguards completely (`allow_thermal_melt`).
 - 📂 **Phone-wide GGUF scanner** — finds models already on your device. Runs in background — UI stays responsive.
-- 🆙 **Self-update** — `llamdrop update` pulls latest version from GitHub
+- 🆙 **Self-update** — `llamdrop update` pulls the latest published release from GitHub
 - 🩺 **Doctor** — `llamdrop doctor` checks binary, libraries, RAM, storage, network, Python version, Termux permissions, and Ollama status. `--cleanup` removes orphaned partial downloads.
 - ⚙️ **Config file** — override threads, context, temperature, system prompt, auto-save, battery threshold at `~/.llamdrop/config.json`. Hot-reloads on external edits.
 - 🌐 **Multi-language UI** — English, Hindi, Spanish, Portuguese, Arabic

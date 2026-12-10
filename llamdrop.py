@@ -11,7 +11,7 @@ import curses
 import os
 import sys
 
-VERSION = "0.10.3"
+VERSION = "0.10.4"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(SCRIPT_DIR, "modules"))

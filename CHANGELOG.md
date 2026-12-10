@@ -1,5 +1,13 @@
 # llamdrop Changelog
 
+## v0.10.4 — Release-Pinned Installer & Self-Updater
+
+### Stability & Distribution
+- **Release-Pinned Installer (`install.sh`)**: Switched `README.md` and doctor repair links to `releases/latest/download/install.sh` and added `resolve_release_tag()` in `install.sh` so installs resolve the latest published GitHub Release tag (falling back to the pinned release tag instead of `main`) and fetch scripts with `curl -fsSL` so HTTP errors are never written as Python files.
+- **Release-Pinned Self-Updater (`modules/updater.py`)**: Updated `check_app_version()`, `check_catalog_update()`, `_refresh_catalog_silent()`, and `run_self_update()` to resolve the latest published GitHub Release via `/releases/latest` (with `/releases/latest` API fallback and tag validation) so in-progress `main` commits are never shipped before a release is published.
+- **Doctor Repair & Workflow Assets**: Updated `modules/doctor.py` and `modules/doctor_checks.py` to repair binaries/catalogs from published releases, and updated `.github/workflows/release-validation.yml` to attach `install.sh` automatically on every published release.
+- **Tests**: Added `tests/test_updater.py` covering release tag resolution/validation, release-pinned updates, `doctor` catalog repair, and `install.sh` tag fallback.
+
 ## v0.10.3 — Modularity, Packaging, Logging & Test Suite Expansion
 
 ### Architecture & Packaging

@@ -23,10 +23,16 @@ except ImportError:
 _log = get_logger(__name__)
 
 
-GITHUB_RAW      = "https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main"
-MODELS_JSON_URL = f"{GITHUB_RAW}/models.json"
-VERSION_URL     = f"{GITHUB_RAW}/llamdrop.py"
-CHANGELOG_URL   = f"{GITHUB_RAW}/CHANGELOG.md"
+GITHUB_REPO          = "https://github.com/DeVenLucaz/llamdrop"
+RELEASES_LATEST_URL  = f"{GITHUB_REPO}/releases/latest"
+RELEASES_API_URL     = "https://api.github.com/repos/DeVenLucaz/llamdrop/releases/latest"
+GITHUB_RAW_BASE      = "https://raw.githubusercontent.com/DeVenLucaz/llamdrop"
+FALLBACK_RELEASE_TAG = "v0.10.4"
+GITHUB_RAW           = f"{GITHUB_RAW_BASE}/{FALLBACK_RELEASE_TAG}"
+MODELS_JSON_URL      = f"{GITHUB_RAW}/models.json"
+VERSION_URL          = f"{GITHUB_RAW}/llamdrop.py"
+CHANGELOG_URL        = f"{GITHUB_RAW}/CHANGELOG.md"
+_TAG_PATTERN         = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 LLAMDROP_DIR    = os.path.expanduser("~/.llamdrop")
 LOCAL_MODELS    = os.path.join(LLAMDROP_DIR, "models.json")
@@ -149,12 +155,74 @@ def _fetch_text_with_retry(url, timeout=15, retries=3):
     return None
 
 
+def is_valid_release_tag(tag):
+    """Return True if tag is a safe release ref (never main/master/latest)."""
+    return bool(
+        isinstance(tag, str)
+        and _TAG_PATTERN.fullmatch(tag)
+        and tag.lower() not in ("latest", "main", "master")
+        and ".." not in tag
+    )
+
+
+def build_release_raw_url(tag):
+    """Build raw.githubusercontent.com base URL pinned to a release tag."""
+    if not is_valid_release_tag(tag):
+        raise ValueError(f"Invalid release tag: {tag!r}")
+    return f"{GITHUB_RAW_BASE}/{tag}"
+
+
+def _extract_tag_from_release_url(url):
+    if not url or "/releases/tag/" not in url:
+        return None
+    tag = url.split("/releases/tag/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+    return tag if is_valid_release_tag(tag) else None
+
+
+def get_latest_release_tag(timeout=10):
+    """Resolve the latest published GitHub Release tag without falling back to main."""
+    try:
+        req = urllib.request.Request(
+            RELEASES_LATEST_URL,
+            method="HEAD",
+            headers={"User-Agent": "llamdrop/0.10"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            tag = _extract_tag_from_release_url(r.geturl())
+            if tag:
+                return tag
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        _log.debug("Release redirect lookup failed: %s", exc)
+
+    api_text = _fetch_text(RELEASES_API_URL, timeout=timeout)
+    if api_text:
+        try:
+            data = json.loads(api_text)
+            tag = data.get("tag_name", "")
+            if is_valid_release_tag(tag):
+                return tag
+        except (json.JSONDecodeError, AttributeError, TypeError) as exc:
+            _log.debug("Release API parse failed: %s", exc)
+    return None
+
+
+def resolve_release_raw_url(timeout=10):
+    """Return (release_tag, raw_base_url) for the latest published GitHub release."""
+    tag = get_latest_release_tag(timeout=timeout)
+    if not tag:
+        return None, None
+    return tag, build_release_raw_url(tag)
+
+
 def check_app_version(current_version):
-    """Check GitHub for the latest app version. Returns (latest_version, is_newer)."""
-    text = _fetch_text_with_retry(VERSION_URL)
+    """Check GitHub Releases for the latest app version. Returns (latest_version, is_newer)."""
+    tag, release_raw = resolve_release_raw_url()
+    if not release_raw or not tag:
+        return current_version, False
+    text = _fetch_text_with_retry(f"{release_raw}/llamdrop.py")
     if not text:
         return current_version, False
-    latest = _extract_version(text)
+    latest = _extract_version(text) or tag.lstrip("v")
     if not latest:
         return current_version, False
     is_newer = _version_tuple(latest) > _version_tuple(current_version)
@@ -185,7 +253,10 @@ def should_check_for_updates():
 
 
 def check_catalog_update(silent=True):
-    text = _fetch_text(MODELS_JSON_URL)
+    _tag, release_raw = resolve_release_raw_url()
+    if not release_raw:
+        return "no_network"
+    text = _fetch_text(f"{release_raw}/models.json")
     if text is None:
         return "no_network"
     try:
@@ -245,20 +316,13 @@ def get_pending_version_notice():
 
 # ── Self-update command ───────────────────────────────────────────────────────
 
+def _get_install_dir():
+    """Return the active llamdrop installation root from updater.py's location."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def run_self_update(current_version, verbose=True):
-    """
-    Full self-update — pulls all code files from GitHub main branch.
-
-    Steps:
-    1. Check GitHub for latest version
-    2. Show what will be updated
-    3. Confirm with user
-    4. Pull each file, write atomically
-    5. Report success/failures
-    6. Never touch models/, sessions/, bin/
-
-    Returns: 'updated', 'current', 'no_network', 'cancelled', 'error'
-    """
+    """Pull all code files from the latest published GitHub Release tag (never main)."""
     GREEN  = "\033[32m"
     YELLOW = "\033[33m"
     RED    = "\033[31m"
@@ -270,38 +334,40 @@ def run_self_update(current_version, verbose=True):
         print(msg)
 
     p(f"\n  {BOLD}llamdrop self-update{RESET}\n")
-    p("  Checking GitHub for latest version...")
+    p("  Checking GitHub Releases for latest stable version...")
 
-    # Step 1: Check version
-    remote_main = _fetch_text_with_retry(VERSION_URL)
+    release_tag, release_raw = resolve_release_raw_url()
+    if not release_tag or not release_raw:
+        p(f"  {RED}✗ Could not reach GitHub Releases. Check your connection.{RESET}")
+        return "no_network"
+
+    remote_main = _fetch_text_with_retry(f"{release_raw}/llamdrop.py")
     if not remote_main:
         p(f"  {RED}✗ Could not reach GitHub. Check your connection.{RESET}")
         return "no_network"
 
-    latest_version = _extract_version(remote_main)
+    latest_version = _extract_version(remote_main) or release_tag.lstrip("v")
     if not latest_version:
-        p(f"  {RED}✗ Could not read version from GitHub.{RESET}")
+        p(f"  {RED}✗ Could not read version from release {release_tag}.{RESET}")
         return "error"
 
     local_version = current_version
     is_newer = _version_tuple(latest_version) > _version_tuple(local_version)
 
+    p(f"  Release   : {release_tag}")
     p(f"  Installed : v{local_version}")
     p(f"  Available : v{latest_version}")
 
     if not is_newer:
         p(f"\n  {GREEN}✓ Already up to date!{RESET}")
-        # Still offer to refresh models.json
-        _refresh_catalog_silent()
+        _refresh_catalog_silent(release_raw=release_raw)
         return "current"
 
-    p(f"\n  {YELLOW}New version available: v{latest_version}{RESET}")
+    p(f"\n  {YELLOW}New release available: v{latest_version}{RESET}")
 
-    # Step 2: Show changelog if available
-    changelog = _fetch_text(CHANGELOG_URL)
+    changelog = _fetch_text(f"{release_raw}/CHANGELOG.md")
     if changelog:
         lines = changelog.splitlines()
-        # Find the section for this version
         in_section = False
         shown = 0
         p(f"\n  {BOLD}What's new in v{latest_version}:{RESET}")
@@ -319,13 +385,9 @@ def run_self_update(current_version, verbose=True):
                     p("  ...")
                     break
 
-    # Step 3: Show what will be updated
     p(f"\n  {BOLD}Files to update:{RESET}")
     p(f"  {CYAN}Code files{RESET} — all modules, llamdrop.py, models.json")
-    p(f"  {GREEN}Protected{RESET}  — models/, sessions/, bin/ (untouched)")
-
-    # Step 4: Confirm
-    p("")
+    p(f"  {GREEN}Protected{RESET}  — models/, sessions/, bin/ (untouched)\n")
     try:
         confirm = input("  Update now? (y/N): ").strip().lower()
     except (EOFError, KeyboardInterrupt):
@@ -337,42 +399,23 @@ def run_self_update(current_version, verbose=True):
         return "cancelled"
 
     p("\n  Downloading updates...")
-
-    # Bug #6 fix: resolve the actual install directory from this file's location
-    # rather than always writing to ~/.llamdrop/.  If llamdrop is installed
-    # somewhere else (e.g. /usr/local/lib/llamdrop or a custom prefix),
-    # hardcoding ~/.llamdrop/ silently updates the wrong tree and reports
-    # "✓ Updated" while the running binary is unchanged.
-    _this_file   = os.path.abspath(__file__)           # .../modules/updater.py
-    _modules_dir = os.path.dirname(_this_file)          # .../modules/
-    _install_dir = os.path.dirname(_modules_dir)        # actual install root
-
-    # Step 5: Pull and write each file
+    _install_dir = _get_install_dir()
     success_count = 0
-    fail_count    = 0
+    fail_count = 0
     skipped_count = 0
 
     for local_rel, github_rel in UPDATE_FILES.items():
-        url       = f"{GITHUB_RAW}/{github_rel}"
-        local_abs = os.path.join(_install_dir, local_rel)
-
-        # Safety check — never overwrite protected paths
-        is_protected = any(
-            local_rel.startswith(p_) for p_ in PROTECTED_PATHS
-        )
-        if is_protected:
+        if any(local_rel.startswith(p_) for p_ in PROTECTED_PATHS):
             skipped_count += 1
             continue
-
-        content = _fetch_text_with_retry(url, timeout=15)
+        content = _fetch_text_with_retry(f"{release_raw}/{github_rel}", timeout=15)
         if content is None:
-            # Non-fatal — some files may not exist yet (new modules in future)
             if verbose:
                 p(f"  {YELLOW}⚠ Skip{RESET}  {local_rel} (not found on GitHub)")
             skipped_count += 1
             continue
 
-        # Write atomically — write to .tmp then rename
+        local_abs = os.path.join(_install_dir, local_rel)
         tmp_path = local_abs + ".tmp"
         try:
             os.makedirs(os.path.dirname(local_abs), exist_ok=True)
@@ -391,16 +434,13 @@ def run_self_update(current_version, verbose=True):
             except OSError:
                 pass
 
-    # Step 6: Summary
-    p("")
-    p(f"  {'─' * 40}")
+    p(f"\n  {'─' * 40}")
     p(f"  Updated  : {success_count} files")
     if skipped_count:
         p(f"  Skipped  : {skipped_count} files")
     if fail_count:
         p(f"  {RED}Failed   : {fail_count} files{RESET}")
     p("")
-
     if fail_count == 0:
         p(f"  {GREEN}{BOLD}✓ llamdrop updated to v{latest_version}{RESET}")
         p("  Restart llamdrop to use the new version.")
@@ -412,9 +452,13 @@ def run_self_update(current_version, verbose=True):
     return "updated" if fail_count == 0 else "error"
 
 
-def _refresh_catalog_silent():
-    """Silently refresh models.json even when app is up to date."""
-    text = _fetch_text(MODELS_JSON_URL)
+def _refresh_catalog_silent(release_raw=None):
+    """Silently refresh models.json from the latest GitHub release."""
+    if release_raw is None:
+        _tag, release_raw = resolve_release_raw_url()
+    if not release_raw:
+        return
+    text = _fetch_text(f"{release_raw}/models.json")
     if not text:
         return
     try:

@@ -293,6 +293,32 @@ def cleanup_partial_downloads(interactive: bool = True) -> None:
             os.remove(os.path.join(MODELS_DIR, p))
 
 
+def _repair_models_catalog() -> bool:
+    """Download models.json from the latest published GitHub release."""
+    try:
+        try:
+            from updater import _fetch_text_with_retry, resolve_release_raw_url
+        except ImportError:
+            from modules.updater import _fetch_text_with_retry, resolve_release_raw_url
+
+        _tag, release_raw = resolve_release_raw_url()
+        if not release_raw:
+            return False
+        text = _fetch_text_with_retry(f"{release_raw}/models.json", timeout=15)
+        if not text:
+            return False
+        json.loads(text)
+        os.makedirs(os.path.dirname(MODELS_JSON) or LLAMDROP_DIR, exist_ok=True)
+        tmp_path = MODELS_JSON + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp_path, MODELS_JSON)
+        return True
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        _log.warning("Could not repair models.json: %s", exc)
+        return False
+
+
 def run_doctor() -> None:
     """Run all diagnostic checks and print a summary with optional auto-fix."""
     os.system("clear")
@@ -374,7 +400,9 @@ def run_doctor() -> None:
                 print("\n  Attempting auto-fix...")
                 if not results.get("binary"):
                     print("  Fixing binary...")
-                    os.system("curl -s https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/install.sh | bash")
+                    os.system(
+                        "curl -fsSL https://github.com/DeVenLucaz/llamdrop/releases/latest/download/install.sh | bash"
+                    )
                 if not results.get("dirs"):
                     print("  Fixing directories...")
                     os.makedirs(BIN_DIR, exist_ok=True)
@@ -382,9 +410,8 @@ def run_doctor() -> None:
                     os.makedirs(SESSIONS_DIR, exist_ok=True)
                 if not results.get("catalog"):
                     print("  Fixing models.json...")
-                    os.system(
-                        f"curl -s https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/models.json -o {MODELS_JSON}"
-                    )
+                    if not _repair_models_catalog():
+                        print("  Could not download models.json from latest release.")
                 if not results.get("config"):
                     print("  Fixing config.json...")
                     cfg_path = os.path.join(LLAMDROP_DIR, "config.json")

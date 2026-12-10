@@ -25,7 +25,7 @@ BIN_DIR = os.path.join(LLAMDROP_DIR, "bin")
 MODELS_DIR = os.path.join(LLAMDROP_DIR, "models")
 SESSIONS_DIR = os.path.join(LLAMDROP_DIR, "sessions")
 MODELS_JSON = os.path.join(LLAMDROP_DIR, "models.json")
-GITHUB_CHECK = "https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/llamdrop.py"
+GITHUB_CHECK = "https://github.com/DeVenLucaz/llamdrop/releases/latest"
 
 GREEN = "\033[32m"
 YELLOW = "\033[33m"
@@ -80,7 +80,7 @@ def check_binary() -> bool:
         else:
             _fail(
                 "llama-cli not found",
-                fix="Re-run the installer: curl -sL https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/install.sh | bash",
+                fix="Re-run the installer: curl -fsSL https://github.com/DeVenLucaz/llamdrop/releases/latest/download/install.sh | bash",
             )
             return False
 
@@ -264,7 +264,7 @@ def check_models_json() -> bool:
     if not os.path.exists(MODELS_JSON):
         _fail(
             "models.json not found",
-            fix="Run: curl -sL https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/models.json -o ~/.llamdrop/models.json",
+            fix="Run 'llamdrop update' or press [F] in doctor to repair",
         )
         return False
 
@@ -280,7 +280,7 @@ def check_models_json() -> bool:
         _fail(
             "models.json is corrupted",
             str(exc),
-            fix="Re-download: curl -sL https://raw.githubusercontent.com/DeVenLucaz/llamdrop/main/models.json -o ~/.llamdrop/models.json",
+            fix="Run 'llamdrop update' or press [F] in doctor to repair",
         )
         return False
 

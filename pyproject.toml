@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llamdrop"
-version = "0.10.3"
+version = "0.10.4"
 description = "Run local AI models on any device — hardware-aware GGUF model manager and CLI/TUI chat runner."
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }

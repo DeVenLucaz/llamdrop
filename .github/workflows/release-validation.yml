@@ -43,7 +43,9 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         env:
           LLAMDROP_DISABLE_FILE_LOG: "1"
-        run: python -m unittest discover -s tests -v
+        run: |
+          bash -n install.sh
+          python -m unittest discover -s tests -v
 
       - name: Validate models.json — all platforms
         run: |
@@ -83,18 +85,32 @@ jobs:
                   print(f'Version matches release tag: {tag}')
           "
 
+  publish-assets:
+    name: Attach Installer Asset to Release
+    needs: validate-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload install.sh asset to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" install.sh --clobber
+
   summary:
     name: Release Summary
-    needs: validate-release
+    needs: [validate-release, publish-assets]
     runs-on: ubuntu-latest
     if: always()
     steps:
       - name: Print result
         run: |
-          if [ "${{ needs.validate-release.result }}" == "success" ]; then
-            echo "✅ All platform checks passed for this release."
+          if [ "${{ needs.validate-release.result }}" == "success" ] && [ "${{ needs.publish-assets.result }}" == "success" ]; then
+            echo "✅ All platform checks passed and release assets uploaded."
           else
-            echo "❌ One or more platform checks failed. Review the logs above."
+            echo "❌ One or more release steps failed. Review the logs above."
             exit 1
           fi
           

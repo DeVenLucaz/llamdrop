@@ -67,7 +67,7 @@ def _lookup_prompt_format(models_json, filename: str) -> str:
     return "chatml"
 
 
-def print_banner(version: str = "0.10.3") -> None:
+def print_banner(version: str = "0.10.4") -> None:
     """Clear terminal and print the llamdrop header banner."""
     os.system("clear")
     print("")
