@@ -17,6 +17,7 @@ try:
         _print_chat_help,
     )
     from logger import get_logger
+    from validation import resolve_safe_path, validate_session_name
     from inference import (
         BIN_DIR,
         ThinkingIndicator,
@@ -43,6 +44,7 @@ except ImportError:
         _print_chat_help,
     )
     from modules.logger import get_logger
+    from modules.validation import resolve_safe_path, validate_session_name
     from modules.inference import (
         BIN_DIR,
         ThinkingIndicator,
@@ -165,9 +167,10 @@ def list_sessions() -> list[dict]:
 
 
 def save_session(session_name: str, model_name: str, history: list[dict]) -> str:
-    """Save chat history to a JSON file in SESSIONS_DIR."""
+    """Save chat history to a validated JSON file in SESSIONS_DIR."""
     d = get_sessions_dir()
-    path = os.path.join(d, f"{session_name}.json")
+    safe_name = validate_session_name(session_name)
+    path = resolve_safe_path(d, f"{safe_name}.json")
     data = {
         "model_name": model_name,
         "saved_at": time.strftime("%Y-%m-%d %H:%M"),

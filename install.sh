@@ -459,7 +459,7 @@ install_llamdrop() {
                   updater.py i18n.py benchmarks.py doctor.py doctor_checks.py \
                   filecontext.py config.py battery.py prober.py specs.py \
                   specs_types.py specs_format.py hw_detect.py tui_menu.py \
-                  views.py; do
+                  validation.py views.py; do
       curl -fsSL "$LLAMDROP_RAW/modules/$module" \
         -o "$LLAMDROP_DIR/modules/$module" 2>/dev/null || \
       wget -q "$LLAMDROP_RAW/modules/$module" \

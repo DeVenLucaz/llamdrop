@@ -69,6 +69,7 @@ UPDATE_FILES = {
     "modules/specs_format.py": "modules/specs_format.py",
     "modules/hw_detect.py": "modules/hw_detect.py",
     "modules/tui_menu.py": "modules/tui_menu.py",
+    "modules/validation.py": "modules/validation.py",
     "modules/views.py": "modules/views.py",
     "modules/prober.py": "modules/prober.py",
     "models.json": "models.json",
@@ -144,14 +145,13 @@ def get_local_catalog_version():
 
 
 def _fetch_text_with_retry(url, timeout=15, retries=3):
-    """Fetch URL text with retry logic. Returns text or None after all attempts fail."""
+    """Fetch URL text with retry logic. Returns text or None."""
     for attempt in range(1, retries + 1):
         result = _fetch_text(url, timeout=timeout)
         if result is not None:
             return result
         if attempt < retries:
-            import time
-            time.sleep(2 * attempt)  # back-off: 2s, 4s
+            time.sleep(2 * attempt)
     return None
 
 

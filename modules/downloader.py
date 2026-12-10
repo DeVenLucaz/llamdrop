@@ -10,8 +10,10 @@ import threading
 
 try:
     from logger import get_logger
+    from validation import sanitize_filename, validate_hf_repo_id
 except ImportError:
     from modules.logger import get_logger
+    from modules.validation import sanitize_filename, validate_hf_repo_id
 
 try:
     from download_transport import (
@@ -107,8 +109,10 @@ __all__ = [
 
 
 def build_download_url(hf_repo: str, filename: str) -> str:
-    """Build a direct HuggingFace resolve URL for a GGUF file."""
-    return f"{HF_BASE}/{hf_repo}/resolve/main/{filename}"
+    """Build a direct HuggingFace resolve URL for a validated repo and GGUF filename."""
+    safe_repo = validate_hf_repo_id(hf_repo)
+    safe_file = sanitize_filename(filename)
+    return f"{HF_BASE}/{safe_repo}/resolve/main/{safe_file}"
 
 
 def get_models_dir() -> str:

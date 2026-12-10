@@ -6,6 +6,7 @@ This folder contains the core Python modules for `llamdrop`. Each module focuses
 |---|---|
 | `__init__.py` | Marks `modules` as a standard Python package |
 | `logger.py` | Centralized rotating file logger (`~/.llamdrop/logs/llamdrop.log`) with safe fallback |
+| `validation.py` | Boundary input validation and path traversal guards for HF repos, URLs, files, and sessions |
 | `tui_menu.py` | Curses main menu rendering, ANSI color helpers, and banner display |
 | `views.py` | Interactive sub-screens (HuggingFace search, device info, local models, sessions, help, Ollama) |
 | `specs.py` | Tier classification, backend selection, profile builder, and runtime flag tuning |

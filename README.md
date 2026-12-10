@@ -183,6 +183,7 @@ llamdrop/
 ├── modules/
 │   ├── __init__.py          # Package marker
 │   ├── logger.py            # Structured logging (~/.llamdrop/logs/llamdrop.log)
+│   ├── validation.py        # Input validation & path traversal guards
 │   ├── tui_menu.py          # Curses main menu rendering and banner helpers
 │   ├── views.py             # Interactive sub-screens (HF search, device, models, sessions)
 │   ├── specs.py             # Device tier classification, backend selection, runtime flags

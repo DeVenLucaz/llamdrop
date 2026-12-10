@@ -17,6 +17,11 @@ except ImportError:
     from modules.logger import get_logger
 
 try:
+    from validation import validate_hf_repo_id, validate_hf_url
+except ImportError:
+    from modules.validation import validate_hf_repo_id, validate_hf_url
+
+try:
     from specs import dp_ram_avail_gb
 except ImportError:
     def dp_ram_avail_gb(p):
@@ -126,21 +131,29 @@ def search_hf_models(query, device_profile, limit=20):
 
     # 1. Exact Repo / URL parse
     if "/" in query and " " not in query:
-        # Extract author/repo
-        repo_id = query
+        repo_id = ""
         if "huggingface.co/" in query:
-            # Handle direct download links and repo links
-            path_parts = query.split("huggingface.co/")[-1].strip("/").split("/")
-            if len(path_parts) >= 2:
-                repo_id = f"{path_parts[0]}/{path_parts[1]}"
+            try:
+                safe_url = validate_hf_url(query if "://" in query else f"https://{query}")
+                path_parts = [p for p in urllib.parse.urlparse(safe_url).path.split("/") if p]
+                if len(path_parts) >= 2:
+                    repo_id = validate_hf_repo_id(f"{path_parts[0]}/{path_parts[1]}")
+            except ValueError as exc:
+                _log.debug("Ignoring invalid HF URL query %r: %s", query, exc)
+                repo_id = ""
         elif len(query.split("/")) >= 2:
             path_parts = query.split("/")
-            repo_id = f"{path_parts[0]}/{path_parts[1]}"
+            try:
+                repo_id = validate_hf_repo_id(f"{path_parts[0]}/{path_parts[1]}")
+            except ValueError as exc:
+                _log.debug("Ignoring invalid HF repo query %r: %s", query, exc)
+                repo_id = ""
 
-        url = f"{HF_API_BASE}/models/{repo_id}"
-        result = _get(url)
-        if result:
-            raw_results = [result]
+        if repo_id:
+            url = f"{HF_API_BASE}/models/{repo_id}"
+            result = _get(url)
+            if result:
+                raw_results = [result]
 
     # 2. Text Search
     if not raw_results:
@@ -242,7 +255,12 @@ def get_model_files(hf_repo):
     Fetch the list of files in a HuggingFace repo.
     Returns list of {filename, size_gb} for .gguf files only.
     """
-    url    = f"{HF_API_BASE}/models/{hf_repo}"
+    try:
+        safe_repo = validate_hf_repo_id(hf_repo)
+    except ValueError as exc:
+        _log.debug("Invalid repo requested in get_model_files: %s", exc)
+        return []
+    url    = f"{HF_API_BASE}/models/{safe_repo}"
     result = _get(url)
     if not result:
         return []
