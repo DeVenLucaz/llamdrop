@@ -7,6 +7,8 @@ on:
 jobs:
   validate-release:
     name: Validate Release on All Platforms
+    permissions:
+      contents: read
     defaults:
       run:
         shell: bash
@@ -103,6 +105,7 @@ jobs:
     name: Release Summary
     needs: [validate-release, publish-assets]
     runs-on: ubuntu-latest
+    permissions: {}
     if: always()
     steps:
       - name: Print result
