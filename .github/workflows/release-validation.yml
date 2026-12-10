@@ -7,6 +7,9 @@ on:
 jobs:
   validate-release:
     name: Validate Release on All Platforms
+    defaults:
+      run:
+        shell: bash
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -46,7 +49,7 @@ jobs:
         run: |
           python -c "
           import json
-          with open('models.json') as f:
+          with open('models.json', encoding='utf-8') as f:
               data = json.load(f)
           models = data['models']
           assert isinstance(models, list) and len(models) > 0, 'models.json has no models'
@@ -55,16 +58,18 @@ jobs:
               for k in required_keys:
                   assert k in m, f'Model {i} missing key: {k}'
               assert isinstance(m['variants'], dict) and len(m['variants']) > 0
-          print(f'Release OK: {len(models)} models, v{data[\"version\"]}')
+          ver = data['version']
+          print(f'Release OK: {len(models)} models, v{ver}')
           "
 
       - name: Verify VERSION matches release tag
         run: |
           python -c "
           import re, os
-          with open('llamdrop.py') as f:
+          with open('llamdrop.py', encoding='utf-8') as f:
               src = f.read()
-          match = re.search(r'VERSION\s*=\s*\"([^\"]+)\"', src)
+          quote = chr(34)
+          match = re.search(rf'VERSION\s*=\s*{quote}([^{quote}]+){quote}', src)
           assert match, 'VERSION not found in llamdrop.py'
           version = match.group(1)
           print(f'llamdrop.py VERSION = {version}')
