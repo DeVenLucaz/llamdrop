@@ -38,6 +38,8 @@ dev = [
     "pytest-cov>=5.0.0",
     "ruff>=0.6.0",
     "mypy>=1.11.0",
+    "bandit>=1.7.0",
+    "pip-audit>=2.7.0",
 ]
 
 [project.scripts]
@@ -81,4 +83,21 @@ python_version = "3.10"
 ignore_missing_imports = true
 warn_unused_ignores = true
 check_untyped_defs = false
-files = ["modules/logger.py", "modules/config.py", "modules/filecontext.py"]
+files = [
+    "modules/logger.py",
+    "modules/config.py",
+    "modules/filecontext.py",
+    "modules/validation.py",
+    "modules/specs_types.py",
+    "modules/specs_format.py",
+    "modules/specs.py",
+    "modules/doctor_checks.py",
+    "modules/doctor.py",
+    "modules/tui_menu.py",
+]
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+# Subprocess calls and terminal clear commands are intentional in this CLI runner;
+# network helpers validate HTTPS/localhost URLs explicitly.
+skips = ["B404", "B603", "B605", "B607", "B310"]

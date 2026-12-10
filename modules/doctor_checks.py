@@ -84,7 +84,7 @@ def check_binary() -> bool:
             )
             return False
 
-    so_files = []
+    so_files: list[str] = []
     if os.path.isdir(BIN_DIR):
         so_files = [f for f in os.listdir(BIN_DIR) if f.endswith(".so")]
     if so_files:
@@ -204,7 +204,7 @@ def check_storage() -> float:
         print(f"  Free     : {free_gb} GB")
         print(f"  Total    : {total_gb} GB")
 
-        model_files = []
+        model_files: list[str] = []
         if os.path.isdir(MODELS_DIR):
             model_files = [f for f in os.listdir(MODELS_DIR) if f.endswith(".gguf")]
         if model_files:

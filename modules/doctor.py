@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
+import urllib.error
+import urllib.request
+from typing import Any
 
 try:
     from doctor_checks import (
@@ -116,7 +121,8 @@ def check_partial_downloads() -> bool:
         return True
 
     min_valid = 50 * 1024 * 1024
-    good, partial = [], []
+    good: list[tuple[str, int]] = []
+    partial: list[tuple[str, int]] = []
     for fname in all_gguf:
         fpath = os.path.join(MODELS_DIR, fname)
         size = os.path.getsize(fpath)
@@ -293,6 +299,34 @@ def cleanup_partial_downloads(interactive: bool = True) -> None:
             os.remove(os.path.join(MODELS_DIR, p))
 
 
+def _run_release_installer() -> bool:
+    """Download install.sh from the latest release and execute it with bash."""
+    url = "https://github.com/DeVenLucaz/llamdrop/releases/latest/download/install.sh"
+    try:
+        try:
+            from validation import validate_https_url
+        except ImportError:
+            from modules.validation import validate_https_url
+        safe_url = validate_https_url(url, allowed_hosts=("github.com",))
+        req = urllib.request.Request(safe_url, headers={"User-Agent": "llamdrop-doctor/0.10"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            script = resp.read().decode("utf-8")
+        with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False, encoding="utf-8") as tmp:
+            tmp.write(script)
+            tmp_path = tmp.name
+        try:
+            res = subprocess.run(["bash", tmp_path], check=False)
+            return res.returncode == 0
+        finally:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+    except (urllib.error.URLError, OSError, UnicodeDecodeError, ValueError, subprocess.SubprocessError) as exc:
+        _log.warning("Could not run release installer: %s", exc)
+        return False
+
+
 def _repair_models_catalog() -> bool:
     """Download models.json from the latest published GitHub release."""
     try:
@@ -325,7 +359,7 @@ def run_doctor() -> None:
     print(f"\n  {BOLD}🦙 llamdrop doctor{RESET}")
     print("  Checking your install...\n")
 
-    results = {
+    results: dict[str, Any] = {
         "binary": check_binary(),
         "ram": check_ram(),
         "storage": check_storage(),
@@ -343,12 +377,14 @@ def run_doctor() -> None:
     print(f"\n  {'─' * 42}")
     print(f"  {BOLD}Summary{RESET}\n")
 
-    issues = []
+    issues: list[str] = []
     if not results.get("binary"):
         issues.append("llama-cli binary missing or broken — re-run installer")
-    if isinstance(results.get("ram"), float) and results["ram"] < 0.8:
+    ram_val = results.get("ram")
+    if isinstance(ram_val, float) and ram_val < 0.8:
         issues.append("Critical RAM — close other apps before chatting")
-    if isinstance(results.get("storage"), float) and results["storage"] < 0.5:
+    storage_val = results.get("storage")
+    if isinstance(storage_val, float) and storage_val < 0.5:
         issues.append("Critical storage — delete old models")
     if not results.get("dirs"):
         issues.append("Directory permission issues — check chmod on ~/.llamdrop")
@@ -400,9 +436,8 @@ def run_doctor() -> None:
                 print("\n  Attempting auto-fix...")
                 if not results.get("binary"):
                     print("  Fixing binary...")
-                    os.system(
-                        "curl -fsSL https://github.com/DeVenLucaz/llamdrop/releases/latest/download/install.sh | bash"
-                    )
+                    if not _run_release_installer():
+                        print("  Could not run installer from latest release.")
                 if not results.get("dirs"):
                     print("  Fixing directories...")
                     os.makedirs(BIN_DIR, exist_ok=True)
