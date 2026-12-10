@@ -7,7 +7,7 @@ LLAMDROP_DIR="$HOME/.llamdrop"
 BIN_DIR="$LLAMDROP_DIR/bin"
 LLAMDROP_REPO="https://github.com/DeVenLucaz/llamdrop"
 LLAMDROP_RELEASES_LATEST="${LLAMDROP_REPO}/releases/latest"
-LLAMDROP_FALLBACK_TAG="v0.10.4"
+LLAMDROP_FALLBACK_TAG="v0.10.5"
 LLAMDROP_RAW="https://raw.githubusercontent.com/DeVenLucaz/llamdrop/${LLAMDROP_FALLBACK_TAG}"
 
 RED='\033[0;31m'

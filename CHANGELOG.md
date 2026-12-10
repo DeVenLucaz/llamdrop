@@ -1,5 +1,16 @@
 # llamdrop Changelog
 
+## v0.10.5 — Security, Boundary Validation, CI Hardening & Expanded Coverage
+
+### Security & Boundary Validation
+- **Centralized Validation (`modules/validation.py`)**: Added `validate_hf_repo_id()`, `validate_https_url()`, `validate_hf_url()`, `sanitize_filename()`, `validate_session_name()`, and `resolve_safe_path()`, wired into `modules/hf_search.py`, `modules/downloader.py`, `modules/chat.py`, and `modules/doctor.py` (`_run_release_installer()`).
+- **CI Security & Dependency Audits**: Added `bandit` static security scanning, `pip-audit` supply-chain auditing, `cache: 'pip'`, and `--cov-fail-under=45` coverage enforcement to `.github/workflows/code-check.yml`, bumping `pytest>=9.0.3` and `pytest-cov>=6.0.0` to resolve `PYSEC-2026-1845`.
+
+### Onboarding, Type Checking & Tests
+- **Reproducible Environments & Automation**: Added `.env.example`, `Dockerfile`, `.dockerignore`, `.devcontainer/devcontainer.json`, and `.github/dependabot.yml` for weekly `pip` and `github-actions` dependency updates.
+- **Expanded Type Checking**: Expanded `[tool.mypy]` coverage in `pyproject.toml` from 3 to 10 core modules (`logger`, `config`, `filecontext`, `validation`, `specs_types`, `specs_format`, `specs`, `doctor_checks`, `doctor`, `tui_menu`).
+- **Expanded Offline Unit Tests**: Grew the suite from 36 to 58 tests across `test_validation_and_search.py`, `test_runtime_modules.py`, `test_hardware_and_cli.py`, and `test_transport_device_inference.py`, raising CI statement coverage from 26% to 47.20%.
+
 ## v0.10.4 — Release-Pinned Installer & Self-Updater
 
 ### Stability & Distribution

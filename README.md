@@ -6,7 +6,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Linux%20%7C%20RPi-green.svg)]()
 [![Status](https://img.shields.io/badge/Status-Active-brightgreen.svg)]()
 [![Free Forever](https://img.shields.io/badge/Free-Forever-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.10.4-blue.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.10.5-blue.svg)]()
 
 ---
 
@@ -213,7 +213,7 @@ llamdrop/
 │   └── backends/
 │       ├── __init__.py      # Backends package
 │       └── ollama.py        # Ollama HTTP backend (auto-detected)
-├── tests/                   # Offline unittest/pytest suite (36 tests)
+├── tests/                   # Offline unittest/pytest suite (58 tests)
 └── docs/
     ├── CONTRIBUTING.md      # How to contribute
     └── DEVICES.md           # Community device compatibility list
