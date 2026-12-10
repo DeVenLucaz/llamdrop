@@ -186,7 +186,7 @@ def select_mlock(ram_total_gb: float, tier: str) -> bool:
 def build_device_profile() -> DeviceProfile:
     """Run all hardware probes, classify tier/backend, and return a DeviceProfile."""
     p = DeviceProfile()
-    errors = []
+    errors: list[str] = []
 
     p.platform = detect_platform()
 
